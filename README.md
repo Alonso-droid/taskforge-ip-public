@@ -36,7 +36,7 @@ starts and tells you if it is too old (it needs 24.14 or later).
 
 ### 2. Download TaskForge
 
-1. Open the **[latest release](https://github.com/Alonso-droid/taskforge-ip/releases/latest)**.
+1. Open the **[latest release](https://github.com/Alonso-droid/taskforge-ip-public/releases)**.
 2. Under **Assets**, click **`TaskForge-IP-<version>.zip`**. That is the
    only file you need. Ignore the `.sha256` file (it is for checking the
    download, see [Privacy and security](#privacy-and-security)) and the two **Source code** links
