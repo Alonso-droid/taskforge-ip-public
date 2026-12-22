@@ -38,9 +38,8 @@ starts and tells you if it is too old (it needs 24.14 or later).
 
 1. Open the **[latest release](https://github.com/Alonso-droid/taskforge-ip-public/releases)**.
 2. Under **Assets**, click **`TaskForge-IP-0.16.0.zip`**. That is the
-   only file you need. Ignore the `.sha256` file (it is for checking the
-   download, see [Privacy and security](#privacy-and-security)) and the two **Source code** links
-   that GitHub adds to every release.
+   only file you need. Ignore the two **Source code** links that GitHub adds
+   to every release.
 3. Unzip it to a permanent place, for example your **Documents** folder.
    On Windows, right-click the zip and choose **Extract All** first; do not
    run TaskForge from inside the zip.
@@ -399,8 +398,8 @@ or search phrase is sent.
 - **Nothing is lost by accident.** History and archive keep every version.
 - **Reminders stay local.** The daily check runs on your computer through
   its own scheduler and only shows a notification.
-- **Download only from the official repository.** Each release has a
-  SHA-256 checksum file.
+- **Download only from the official repository.** Use the
+  zip attached to a release on its Releases page.
 
 TaskForge helps you manage your practice; it does not give legal advice.
 Calculated dates are suggestions until you verify them against the source.

@@ -25,13 +25,13 @@ Supported versions: the latest release only.
 | Other programs on your computer guessing the token | 256-bit random token, constant-time comparison, 20 wrong tries a minute then a pause | Keep malware off the machine |
 | Someone with your user account or your disk | Nothing; the workspace and backups are plain SQLite | Full-disk encryption (BitLocker or FileVault), a private account, a screen lock |
 | Lost or broken drive | Daily automatic backup on start, Back up now, restore into a new file | Copy backups to a separate drive |
-| A malicious copy of TaskForge | Nothing inside the app can detect it | Download only from the official repository or its Releases page and check the SHA-256 file |
+| A malicious copy of TaskForge | Nothing inside the app can detect it | Download only from the official repository or its Releases page |
 | Mistaken deadlines | Every calculated date is saved Unverified with its basis | Verify every date against the source |
 
 ## Downloads
 
-Release downloads are built by GitHub Actions from a tagged commit and come
-with a `.sha256` file. TaskForge has no npm dependencies, no install step and
+The maintainer attaches each release zip by hand from the code in this
+repository. Downloads are not signed. TaskForge has no npm dependencies, no install step and
 no auto-updater, so nothing else is downloaded when it runs. The only network
 requests it ever makes are research look-ups you confirm one by one.
 
