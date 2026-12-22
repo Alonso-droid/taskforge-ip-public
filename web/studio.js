@@ -210,8 +210,7 @@ export function keyCard(info, state) {
   <p><b>Where it is kept.</b> In your computer’s own secure storage for your user account: Windows encrypts it for your Windows sign-in, a Mac keeps it in Keychain, and Linux uses the system keyring. It is never stored in your workspace, in backups or in exports, and it is sent only to the USPTO with a search you confirm. Remove it here at any time, and revoke it on data.uspto.gov if it was ever shared.</p>
   <p class="${ready ? 'tip' : 'warn'}">${h(status)}</p>
   <form id="keyForm" autocomplete="off"><div class="row"><label class="grow">USPTO API key<input name="key" type="password" autocomplete="off" spellcheck="false" maxlength="200" placeholder="Paste your key" ${info?.preview ? 'disabled' : ''}></label></div>
-  <div class="row"><button class="primary" ${info?.preview ? 'disabled' : ''}>Save key</button>${state?.saved ? '<button type="button" data-act="removeKey" data-id="">Remove saved key</button>' : ''}</div></form>
-  <p><small>Prefer not to paste it into the app? Double-click <b>USPTO-Key</b> in the TaskForge folder instead. It asks for the key in a private window and saves it in the same place.</small></p></details>`;
+  <div class="row"><button class="primary" ${info?.preview ? 'disabled' : ''}>Save key</button>${state?.saved ? '<button type="button" data-act="removeKey" data-id="">Remove saved key</button>' : ''}</div></form></details>`;
 }
 
 // The TSDR key is separate from the patent key: free, from the USPTO API

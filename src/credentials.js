@@ -83,7 +83,7 @@ function run(app,args,input,extra={},name='uspto'){
   child.stdin.end(input);
  });
 }
-const failed=()=>new Problem('Your computer’s secure key storage did not accept the key. On Linux, install a keyring such as GNOME Keyring. You can still use the USPTO-Key launcher in the app folder.',409);
+const failed=()=>new Problem('Your computer’s secure key storage did not accept the key. On Linux, install a keyring such as GNOME Keyring, then try again.',409);
 export async function keyAction(input,{runner=run,platform=process.platform,read=savedKey}={}){
  const action=input?.action;
  if(!['save','remove','status'].includes(action)||Object.keys(input).some(k=>!['action','key','service'].includes(k)))throw new Problem('Choose save, remove or status',400);
