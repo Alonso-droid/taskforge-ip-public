@@ -1,0 +1,45 @@
+TASKFORGE IP 0.16.0
+
+TO START (no typing needed)
+  1. Install Node.js once: https://nodejs.org  (choose the LTS installer)
+  2. Windows: double-click Start-TaskForge.cmd
+     Mac:     double-click Start-TaskForge.command
+              (first time only: if macOS says it cannot verify the file,
+               open System Settings > Privacy & Security and click
+               Open Anyway)
+  3. Your browser opens your workspace.
+
+TO STOP
+  Close the small TaskForge window. That's all. On a Mac, click
+  Terminate if it asks. Anything you saved stays saved.
+
+  Started it twice by mistake? The second window says TaskForge is
+  already running. Just close that one.
+
+THE OTHER FILES
+  You only ever click Start-TaskForge. The rest are optional:
+  TaskForge-IP-Preview.html  a read-only tour that opens in any browser
+  USPTO-Key                  another way to save a USPTO key. Most
+                             people paste the key into the app instead.
+  src, web, tools, legacy    the app itself. Leave these alone.
+
+FIRST STEPS
+  1. Firm settings: your firm name, address and signing counsel.
+  2. Forms & letters > Client intake: conflict check and first matter.
+  3. Portfolio: add patents, trademarks and other rights.
+  4. Matters > Matter desk > Report to the client: fill in a letter and add
+     the suggested dates. Verify every date before relying on it.
+  5. Today: overdue and unverified dates, every morning.
+
+BACKUPS
+  Automatic once a day when you start TaskForge.
+  Storage & backups > Back up now, at any time.
+  Copy the backups folder to another drive now and then.
+
+IMPORTANT
+  TaskForge is an organizing tool. It is not legal advice and not a
+  substitute for your own docketing system. Every date it suggests is
+  Unverified until you check it against the source. It comes with no
+  warranty (see LICENSE).
+
+More in README.md. Report security problems privately (see SECURITY.md).

@@ -1,0 +1,27 @@
+{
+  "name": "taskforge-ip",
+  "version": "0.16.0",
+  "private": true,
+  "description": "Local-first practice workspace for intellectual property professionals",
+  "type": "module",
+  "bin": {
+    "taskforge-ip": "./src/cli.js"
+  },
+  "scripts": {
+    "sample": "node tools/demo.mjs",
+    "demo": "node tools/demo.mjs",
+    "start": "node tools/start.mjs",
+    "serve": "node src/cli.js serve",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=24.14"
+  },
+  "homepage": "https://github.com/Alonso-droid/taskforge-ip#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Alonso-droid/taskforge-ip.git"
+  },
+  "bugs": "https://github.com/Alonso-droid/taskforge-ip/issues",
+  "license": "MIT"
+}
