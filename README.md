@@ -80,11 +80,6 @@ it, choose **Make Alias** and move the alias to your Desktop.
 **TaskForge-IP-Preview.html** in the download opens a read-only tour in
 any browser. No install needed.
 
-If you work from a copy of this repository rather than the release
-download, **Start-Sample** (`.cmd` on Windows, `.command` on Mac) opens a
-separate sample workspace with example matters. It is left out of the
-release download to keep that folder simple.
-
 ## First steps
 
 1. **Firm settings** (left menu): enter your firm name, address and signing
@@ -380,8 +375,7 @@ search as a dated research note.
 
 The key is kept in your computer's own secure storage (Windows encrypted
 storage, macOS Keychain or the Linux keyring), never in your workspace or
-backups. If you prefer not to paste it into the browser, double-click
-**USPTO-Key** (`.cmd` or `.command`) in the TaskForge folder instead. Every
+backups. Every
 query asks before it leaves your computer, and only the application number
 or search phrase is sent.
 

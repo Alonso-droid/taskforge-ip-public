@@ -162,8 +162,7 @@ DPAPI on Windows, where it reaches PowerShell through that process's own environ
 backup, a log or an error message. The endpoint can report whether a key is
 saved (status), save it and remove it. It never returns the key. The
 status check runs only when the US patents tab is opened, not on startup,
-and does not claim the key is valid. The USPTO-Key launcher remains as an
-alternative for users who prefer not to paste the key into a browser.
+and does not claim the key is valid.
 
 ## Calendar and email
 

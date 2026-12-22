@@ -19,8 +19,6 @@ TO STOP
 THE OTHER FILES
   You only ever click Start-TaskForge. The rest are optional:
   TaskForge-IP-Preview.html  a read-only tour that opens in any browser
-  USPTO-Key                  another way to save a USPTO key. Most
-                             people paste the key into the app instead.
   src, web, tools, legacy    the app itself. Leave these alone.
 
 FIRST STEPS
