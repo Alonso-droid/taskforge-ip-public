@@ -37,7 +37,7 @@ starts and tells you if it is too old (it needs 24.14 or later).
 ### 2. Download TaskForge
 
 1. Open the **[latest release](https://github.com/Alonso-droid/taskforge-ip-public/releases)**.
-2. Under **Assets**, click **`TaskForge-IP-public-v.0.1.0.zip`**. That is the
+2. Under **Assets**, click **`TaskForge-IP-0.16.0.zip`**. That is the
    only file you need. Ignore the `.sha256` file (it is for checking the
    download, see [Privacy and security](#privacy-and-security)) and the two **Source code** links
    that GitHub adds to every release.
@@ -423,6 +423,6 @@ See [SECURITY.md](SECURITY.md) for the full picture and how to report a problem 
 
 ## For developers and contributors
 
-See [CONTRIBUTING.md](https://github.com/Alonso-droid/taskforge-ip/blob/main/CONTRIBUTING.md) for the command line, tests and how to propose changes,
-and AGENTS.md before handing the code to an AI assistant. TaskForge has no
+Report bugs and ideas on the
+[Issues tab](https://github.com/Alonso-droid/taskforge-ip-public/issues). TaskForge has no
 npm dependencies and no build step. Licensed under the MIT License.

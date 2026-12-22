@@ -17,11 +17,11 @@
   "engines": {
     "node": ">=24.14"
   },
-  "homepage": "https://github.com/Alonso-droid/taskforge-ip#readme",
+  "homepage": "https://github.com/Alonso-droid/taskforge-ip-public#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Alonso-droid/taskforge-ip.git"
+    "url": "git+https://github.com/Alonso-droid/taskforge-ip-public.git"
   },
-  "bugs": "https://github.com/Alonso-droid/taskforge-ip/issues",
+  "bugs": "https://github.com/Alonso-droid/taskforge-ip-public/issues",
   "license": "MIT"
 }
