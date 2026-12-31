@@ -3,11 +3,11 @@ import {deadline} from '../legacy/src/dates.js';
 import {day,types,assets} from './model.js';
 import {isTime} from './time.js';
 export const groups={
- 'Workspace':{Home:'Overview',Cases:'Matter desk',Templates:'Templates',Guide:'Start here',task:'Tasks',deadline:'Docket',Calendar:'Calendar'},
- 'Desk':{Studio:'Drafting',Forms:'Forms & letters',note:'Notebook',Lookup:'Research',Storage:'Storage & backups'},
+ 'Workspace':{Home:'Overview',Cases:'Matter desk',Templates:'My templates',Guide:'Start here',task:'Tasks',deadline:'Docket',Calendar:'Calendar'},
+ 'Desk':{Studio:'Blank documents',Forms:'Letters & forms',note:'Notebook',Lookup:'Research',Storage:'Storage & backups'},
  'IP tools':{Families:'Patent families',Title:'Chain of title',fto:'FTO reviews',agreement:'Licensing',document:'Documents'},
- 'Queues':{Inbox:'Inbox',Review:'Unverified',Exceptions:'Source review',Recent:'Recently opened'},
- 'Practice':{matter:'All matters',project:'Projects',assignment:'Assignments',organization:'Organizations',person:'Contacts'},
+ 'Queues':{Gaps:'Missing deadlines',Watch:'New at the USPTO',Inbox:'Inbox',Review:'Unverified',Exceptions:'Source review',Recent:'Recently opened'},
+ 'Practice':{matter:'All matters',project:'Projects',assignment:'Assignments',organization:'Clients',person:'Contacts'},
  'IP registry':{Assets:'All IP assets',patent:'Patents',trademark:'Trademarks',asset:'Other IP'},
  'Knowledge':{question:'Questions',event:'Events',obligation:'Obligations',screening:'Screenings',element:'Claim elements',Archive:'Archived'}
 };

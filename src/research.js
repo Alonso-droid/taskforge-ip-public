@@ -4,11 +4,21 @@ const clean=s=>String(s??'').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g
 import {savedKey} from './credentials.js';
 const patentFields={title:'inventionTitle',applicant:'firstApplicantName',grant:'patentNumber'};
 export function plan(input){
- only(input,['provider','query','confirmed','field','author','journal','from','until']);
+ only(input,['provider','query','confirmed','field','author','journal','from','until','email']);
  const {provider,query,confirmed,field={uspto:'application',tsdr:'serial'}[provider]??'citation'}=input;
- requireThat(confirmed===true&&['crossref','uspto','tsdr'].includes(provider),'Confirm the provider and query');
+ requireThat(confirmed===true&&['crossref','uspto','tsdr','unpaywall'].includes(provider),'Confirm the provider and query');
  requireThat(typeof query==='string'&&query.trim()&&query.length<=180&&clean(query)===query,'Use 1–180 characters on one line');
  const filters=['author','journal','from','until'].filter(k=>Object.hasOwn(input,k));
+ requireThat(provider==='unpaywall'||!Object.hasOwn(input,'email'),'Unexpected fields');
+ if(provider==='unpaywall'){
+  // Unpaywall asks each caller for an email address. It is the user's own,
+  // typed in by them; TaskForge has none of its own.
+  requireThat(!filters.length,'Remove literature filters');
+  const doi=query.replace(/^https?:\/\/(?:dx\.)?doi\.org\//i,'');
+  requireThat(/^10\.\d{4,9}\/\S+$/i.test(doi)&&!doi.split('/').some(p=>p==='.'||p==='..'),'Enter a DOI such as 10.1038/171737a0');
+  requireThat(typeof input.email==='string'&&/^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(input.email),'Enter your email address. Unpaywall asks for one with each look-up.');
+  return {url:'https://api.unpaywall.org/v2/'+doi.split('/').map(encodeURIComponent).join('/')+'?email='+encodeURIComponent(input.email),doi,unpaywall:true};
+ }
  if(provider==='tsdr'){
   requireThat(!filters.length,'Remove literature filters');
   requireThat(['serial','registration'].includes(field),'Choose serial or registration number');
@@ -59,7 +69,7 @@ function hit(title,source,fields,asOf,record){
  return {title:clean(title),source,asOf,entries,detail:entries.map(([k,v])=>k+' · '+v).join('\n'),...(record?{record}:{})};
 }
 // A date the portfolio can store, or nothing.
-const isoDay=v=>{const m=String(v??'').match(/^(\d{4}-\d{2}-\d{2})/);return m?m[1]:''};
+export const isoDay=v=>{const m=String(v??'').match(/^(\d{4}-\d{2}-\d{2})/);return m?m[1]:''};
 const appNumber=digits=>/^\d{8}$/.test(digits)?digits.slice(0,2)+'/'+digits.slice(2,5)+','+digits.slice(5):digits;
 // Structured fields for "Add to portfolio" and "Update record". Only facts
 // the office reported; empty values are left out so they never erase data.
@@ -70,14 +80,15 @@ function recordFrom(kind,data,owner){
 }
 // TSDR's JSON nests the same facts at different depths depending on the
 // case, so read each one by name wherever it first appears.
-function find(value,names,depth=0){
+export function find(value,names,depth=0){
  if(!value||typeof value!=='object'||depth>8)return undefined;
  for(const name of names)if(value[name]!==undefined&&value[name]!==null&&typeof value[name]!=='object')return value[name];
  for(const child of Object.values(value)){const hit=find(child,names,depth+1);if(hit!==undefined)return hit}
  return undefined;
 }
-export async function lookup(input,{request=fetch,key,readKey=savedKey}={}){
- const {url,number,doi,tsdr}=plan(input);
+import {noteSent} from './sentlog.js';
+export async function lookup(input,{request=fetch,key,readKey=savedKey,log=request===fetch?noteSent:()=>{}}={}){
+ const {url,number,doi,tsdr,unpaywall}=plan(input);
  const patent=input.provider==='uspto',headers={Accept:'application/json'};
  if(patent){
   const credential=(key===undefined?process.env.USPTO_API_KEY:key)??await readKey('uspto');
@@ -92,6 +103,7 @@ export async function lookup(input,{request=fetch,key,readKey=savedKey}={}){
 
  try{
   const response=await request(url,{headers,redirect:'error',signal:AbortSignal.timeout(12000)});
+  if(patent||tsdr)log(patent?'uspto':'tsdr',url,'Research search you ran',response.status);
   if(!response.ok){
    await response.body?.cancel();
    if(response.status===404&&(number||doi))return [];
@@ -131,6 +143,14 @@ export async function lookup(input,{request=fetch,key,readKey=savedKey}={}){
     },asOf,recordFrom('patent',{title:m.inventionTitle,jurisdiction:'US',office:'USPTO',application:appNumber(clean(x.applicationNumberText)),
      filed:isoDay(m.filingDate),status:m.applicationStatusDescriptionText,grantNumber:m.patentNumber,granted:isoDay(m.grantDate)},m.firstApplicantName));
    });
+  }
+  if(unpaywall){
+   requireThat(String(raw.doi||'').toLowerCase()===doi.toLowerCase(),'DOI mismatch',424);
+   const best=raw.best_oa_location;
+   if(!raw.is_oa||!best)return [];
+   const link=best.url_for_pdf||best.url_for_landing_page||best.url;
+   requireThat(/^https?:\/\//.test(link||''),'Unrecognized Unpaywall response',424);
+   return [{...hit(raw.title||doi,'Unpaywall · DOI '+doi,{Version:best.version,Licence:best.license,Host:best.host_type==='repository'?'Repository':best.host_type==='publisher'?'Publisher':best.host_type,Where:best.repository_institution||raw.journal_name},asOf),url:link}];
   }
   if(doi)requireThat(raw.message.DOI?.toLowerCase()===doi.toLowerCase(),'DOI mismatch',424);
   return (doi?[raw.message]:raw.message.items).slice(0,8).filter(x=>x.DOI&&x.title?.[0]).map(x=>{

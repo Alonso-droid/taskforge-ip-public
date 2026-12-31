@@ -194,23 +194,35 @@ export const researchGuides = {
 
 // What the USPTO key is, where it is kept and how to get one. Shown on the
 // US patents search so nobody needs a terminal.
+// What a cautious user needs to judge a key for themselves: it is optional,
+// what it can and cannot do, and every request sent with it.
+function keyTrust(state, {revoke}) {
+  const sent = state?.sent || [];
+  const list = sent.length ? `<table class="watchlog"><thead><tr><th>When</th><th>Why</th><th>Address asked for</th><th>Answer</th></tr></thead><tbody>${sent.map(e => `<tr><td>${h(new Date(e.at).toLocaleString())}</td><td>${h(e.why)}</td><td><code>${h(e.url)}</code></td><td>${h(e.status)}</td></tr>`).join('')}</tbody></table>`
+    : '<p><small>Nothing has been sent with this key yet.</small></p>';
+  return `<p class="tip"><b>You don't need a key.</b> Everything else in TaskForge works without one, and each US patent or mark has an <b>Open at the USPTO</b> link instead. A key only saves you the trip.</p>
+  <p><b>What the key can and cannot do.</b> It identifies you to the USPTO's public data service. It is not your USPTO.gov password, and TaskForge never asks for that password. A key cannot file, pay or sign anything, and TaskForge only uses it to read. If you stop trusting TaskForge, remove the key here and ${revoke}.</p>
+  <details><summary>Every request sent with this key (newest 20)</summary>${list}<p><small>The key itself is never written to this list. The full list is kept in sent-with-key.json in the .taskforge-ip folder in your home folder.</small></p></details>`;
+}
 export function keyCard(info, state) {
   const status = info?.preview ? 'The preview cannot save a key. Open TaskForge on your computer.'
     : !state || state.checking ? 'Checking whether a key is saved…'
     : state.environment ? 'A key is supplied by the USPTO_API_KEY setting on this computer. It takes priority over a saved key.'
     : state.saved ? 'A key is saved on this computer. Searches will use it.'
-    : 'No key saved yet. US patent searches need one.';
+    : 'No key saved. US patent search here needs one; Patent Center does not.';
   const ready = state?.saved || state?.environment;
-  return `<details class="keycard" ${ready ? '' : 'open'}><summary>USPTO key · <span class="badge ${ready ? '' : 'warn'}">${ready ? 'Ready' : 'Needs a key'}</span></summary>
-  <p><b>What this is.</b> The USPTO Open Data Portal is the Patent Office’s free public data service. When you press Search here, TaskForge asks it for one application’s public record (status, title, applicant, dates) and shows the answer. Nothing else is sent: no client names, no matter details, no workspace data. The USPTO requires a free personal <b>API key</b>, which works like a password for that service, and it can see which key asked.</p>
+  return `<details class="keycard" ${ready ? '' : 'open'}><summary>USPTO key · <span class="badge">${ready ? 'Ready' : 'Optional · not set'}</span></summary>
+  ${keyTrust(state, {revoke: 'replace it on data.uspto.gov under My ODP'})}
+  <p><b>What this is.</b> The USPTO Open Data Portal is the Patent Office’s free public data service. When you press Search here, TaskForge asks it for one application’s public record (status, title, applicant, dates) and shows the answer. Nothing else is sent: no client names, no matter details, no workspace data. The USPTO requires a free personal <b>API key</b> for it, and the USPTO can see which key asked.</p>
   <p><b>How to get a key.</b></p>
   <ol><li>Go to <b>data.uspto.gov</b> and sign in with a free USPTO.gov account. The USPTO asks you to verify your identity once, through ID.me.</li>
   <li>Open <b>My ODP</b> (your account page) and copy the API key shown there.</li>
   <li>Paste it below and choose <b>Save key</b>.</li></ol>
-  <p><b>Where it is kept.</b> In your computer’s own secure storage for your user account: Windows encrypts it for your Windows sign-in, a Mac keeps it in Keychain, and Linux uses the system keyring. It is never stored in your workspace, in backups or in exports, and it is sent only to the USPTO with a search you confirm. Remove it here at any time, and revoke it on data.uspto.gov if it was ever shared.</p>
-  <p class="${ready ? 'tip' : 'warn'}">${h(status)}</p>
+  <p><b>Where it is kept.</b> In your computer’s own secure storage for your user account: Windows encrypts it for your Windows sign-in, a Mac keeps it in Keychain, and Linux uses the system keyring. It is never stored in your workspace, in backups or in exports, and it is sent only to the USPTO with a search you confirm. Remove it here at any time.</p>
+  <p class="tip">${h(status)}</p>
   <form id="keyForm" autocomplete="off"><div class="row"><label class="grow">USPTO API key<input name="key" type="password" autocomplete="off" spellcheck="false" maxlength="200" placeholder="Paste your key" ${info?.preview ? 'disabled' : ''}></label></div>
-  <div class="row"><button class="primary" ${info?.preview ? 'disabled' : ''}>Save key</button>${state?.saved ? '<button type="button" data-act="removeKey" data-id="">Remove saved key</button>' : ''}</div></form></details>`;
+  <div class="row"><button class="primary" ${info?.preview ? 'disabled' : ''}>Save key</button>${state?.saved ? '<button type="button" data-act="removeKey" data-id="">Remove saved key</button>' : ''}</div></form>
+  <p><small>Prefer not to paste it into the app? Double-click <b>USPTO-Key</b> in the TaskForge folder instead. It asks for the key in a private window and saves it in the same place.</small></p></details>`;
 }
 
 // The TSDR key is separate from the patent key: free, from the USPTO API
@@ -220,15 +232,16 @@ export function tsdrKeyCard(info, state) {
     : !state || state.checking ? 'Checking whether a key is saved…'
     : state.environment ? 'A key is supplied by the USPTO_TSDR_API_KEY setting on this computer. It takes priority over a saved key.'
     : state.saved ? 'A key is saved on this computer. Status checks will use it.'
-    : 'No key saved yet. Trademark status checks need one.';
+    : 'No key saved. Status checks here need one; the TSDR website does not.';
   const ready = state?.saved || state?.environment;
-  return `<details class="keycard" ${ready ? '' : 'open'}><summary>TSDR key · <span class="badge ${ready ? '' : 'warn'}">${ready ? 'Ready' : 'Needs a key'}</span></summary>
+  return `<details class="keycard" ${ready ? '' : 'open'}><summary>TSDR key · <span class="badge">${ready ? 'Ready' : 'Optional · not set'}</span></summary>
+  ${keyTrust(state, {revoke: 'delete or replace it in the USPTO API Key Manager'})}
   <p><b>What this is.</b> TSDR is the USPTO's trademark status service. TaskForge asks it for one application's public record (mark, status, dates, owner) when you press Check status. Nothing else is sent. It needs its own free key, separate from the patent key.</p>
   <ol><li>Sign in at <b>account.uspto.gov/api-manager</b> with your free USPTO.gov account (the same account as for the patent key).</li>
   <li>Choose the <b>TSDR API</b> and request a key. It is emailed to you and listed in the API Key Manager.</li>
   <li>Paste it below and choose <b>Save key</b>.</li></ol>
-  <p>It is kept in your computer's own secure storage, never in your workspace or backups. The USPTO allows 60 status checks a minute.</p>
-  <p class="${ready ? 'tip' : 'warn'}">${h(status)}</p>
+  <p>It is kept in your computer's own secure storage, never in your workspace or backups.</p>
+  <p class="tip">${h(status)}</p>
   <form id="keyForm" autocomplete="off"><input type="hidden" name="service" value="tsdr"><div class="row"><label class="grow">TSDR API key<input name="key" type="password" autocomplete="off" spellcheck="false" maxlength="200" placeholder="Paste your key" ${info?.preview ? 'disabled' : ''}></label></div>
   <div class="row"><button class="primary" ${info?.preview ? 'disabled' : ''}>Save key</button>${state?.saved ? '<button type="button" data-act="removeKey" data-id="tsdr">Remove saved key</button>' : ''}</div></form></details>`;
 }
@@ -296,7 +309,7 @@ const pickList = (name, list, current, fallback) => `<select name="${name}"><opt
   `<option value="${h(v)}" ${v === current ? 'selected' : ''}>${h(name === 'letterSize' ? v + ' pt' : v)}</option>`).join('')}</select>`;
 
 export function settingsPage(profile = {}, {button}) {
-  return `<section class="card"><h2>Firm details</h2><p>Enter these once. Every letter in Forms & letters starts with them.</p>
+  return `<section class="card"><h2>Firm details</h2><p>Enter these once. Every letter in Letters & forms starts with them.</p>
   <form id="profileForm"><div class="grid">${profileLabels.map(([k, label, help]) =>
     `<label class="${k === 'address' ? 'full' : ''}">${label}${k === 'address'
       ? `<textarea name="${k}" rows="3" maxlength="2000">${h(profile[k])}</textarea>`
@@ -363,10 +376,45 @@ export function backupsCard(list, {button}) {
   if (!list) return '<section class="card"><h2>Backups</h2><p>Loading backups…</p></section>';
   if (list.preview) return '<section class="card"><h2>Backups</h2><p>Backups are available when TaskForge runs on your computer.</p></section>';
   return `<section class="card"><div class="row spread"><h2>Backups</h2>${button('backupNow', 'Back up now', '', 'primary')}</div>
-  <p>Saved in <code>${h(list.folder)}</code>. A daily backup is made automatically when TaskForge starts. Copy this folder to another drive or a USB stick from time to time.</p>
+  <p>Saved in <code>${h(list.folder)}</code>. A backup is made automatically each day: when TaskForge starts, and by the daily job when morning reminders or the off-site backup below are on. These copies are on this computer only; use the off-site backup below for a second place.</p>
   ${list.items.length ? list.items.map(b => `<div class="item"><div class="grow"><b>${h(new Date(b.created).toLocaleString())}</b><p>${b.automatic ? 'Automatic' : 'Manual'} · ${b.records} records</p></div>${button('restoreBackup', 'Restore as a new workspace', b.name)}</div>`).join('')
     : '<p class="empty">No backups yet.</p>'}
   <p><small>Restoring never overwrites your current workspace. It creates a new workspace file, and TaskForge opens it the next time you start.</small></p></section>`;
+}
+
+// Off-site backups: a second copy in a folder the user chooses, encrypted
+// with their passphrase when it goes to a synced folder.
+export function offsiteCard(state, {button}) {
+  const head = '<h2>Off-site backup</h2>';
+  if (!state) return `<section class="card">${head}<p>Loading…</p></section>`;
+  if (state.preview) return `<section class="card">${head}<p>Off-site backups are available when TaskForge runs on your computer.</p></section>`;
+  if (state.sample) return `<section class="card">${head}<p>Off-site backups copy your own workspace. Set them up from TaskForge, not the sample workspace.</p></section>`;
+  const last = state.last;
+  const lastLine = !last ? 'No off-site backup yet.'
+    : last.error ? `<b class="warn">Last attempt ${h(new Date(last.at).toLocaleString())} failed:</b> ${h(last.error)}`
+    : `Last copy ${h(new Date(last.at).toLocaleString())}, ${last.encrypted ? 'encrypted' : 'not encrypted'}: <code>${h(last.file)}</code>`;
+  const ideas = state.suggestions?.length ? `<p><small>Found on this computer: ${state.suggestions.map(s => `<button type="button" class="link" data-act="offsiteFolder" data-id="${h(s.path)}">${h(s.label)}</button>`).join(' · ')}</small></p>` : '';
+  return `<section class="card">${head}
+  <p>The backups above sit on this computer, so a lost, stolen or broken laptop takes them too. Choose a second folder, such as your OneDrive, Dropbox or Google Drive folder or a USB drive, and TaskForge copies one backup file there every day, even when TaskForge is closed. It keeps the newest 30.</p>
+  <form id="offsiteForm" class="offsite">
+   <label class="check"><input type="checkbox" name="enabled" ${state.enabled ? 'checked' : ''}> Copy a backup there every day</label>
+   <label>Folder <input name="folder" id="offsiteFolder" value="${h(state.folder || '')}" placeholder="Full path, for example C:\\Users\\you\\OneDrive\\TaskForge backups" spellcheck="false"></label>
+   ${ideas}
+   <label class="check"><input type="checkbox" name="encrypt" ${state.encrypt !== false ? 'checked' : ''}> Encrypt the copy with a passphrase (recommended for any cloud folder)</label>
+   <label>Passphrase ${state.passphraseSaved ? '<small>(saved on this computer; type a new one only to change it)</small>' : ''}<input type="password" name="passphrase" autocomplete="new-password" minlength="12"></label>
+   <label>Type it again <input type="password" name="confirm" autocomplete="new-password"></label>
+   <p class="notice"><b>Write the passphrase down and keep it somewhere safe, away from this computer.</b> If this computer is lost, you need it to open the copy. Nobody, including TaskForge, can recover a forgotten passphrase.</p>
+   <div class="row"><button class="primary">Save</button>${state.folder ? button('offsiteRun', 'Copy now') : ''}</div>
+  </form>
+  ${state.warning ? `<p class="notice"><b>Copies are made when TaskForge starts, but not yet while it is closed.</b> ${h(state.warning)}.</p>` : ''}
+  <p><small>${state.enabled ? 'On' : 'Off'} · ${lastLine}</small></p>
+  <h3>Restore from a backup file</h3>
+  <form id="offsiteRestore" class="offsite">
+   <label>Backup file (.tfbackup) <input type="file" name="file" accept=".tfbackup" required></label>
+   <label>Passphrase, if it is encrypted <input type="password" name="passphrase" autocomplete="off"></label>
+   <button>Restore as a new workspace</button>
+  </form>
+  <p><small>Restoring never overwrites your current workspace. It creates a new workspace file, and TaskForge opens it the next time you start. Without encryption, anyone who can open the folder can read your client records.</small></p></section>`;
 }
 
 export function welcome({button}) {

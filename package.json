@@ -1,6 +1,6 @@
 {
   "name": "taskforge-ip",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "private": true,
   "description": "Local-first practice workspace for intellectual property professionals",
   "type": "module",

@@ -174,7 +174,7 @@ Release decision
 - [ ] Filing receipt checked for errors
 - [ ] Priority and foreign deadlines docketed and verified
 - [ ] IDS prepared within three months of filing
-- [ ] Client report sent (use Forms & letters > Patent application filed)`],
+- [ ] Client report sent (use Letters & forms > Patent application filed)`],
  ['docx','Trademark clearance and filing checklist','Clear a new mark and prepare a clean application.',`# The mark
 [Mark, logo or stylization, goods and services, launch markets and date]
 # Clearance
@@ -192,7 +192,7 @@ Release decision
 # After filing
 - [ ] Paris priority deadline for foreign filings docketed (six months)
 - [ ] Watch service set up
-- [ ] Client report sent (use Forms & letters > Trademark application filed)`],
+- [ ] Client report sent (use Letters & forms > Trademark application filed)`],
  ['docx','Infringement claim chart memo','Compare a patent claim with an accused product, element by element.',`# Patent and product
 [Patent number, claim(s) analyzed, product name and version, sources examined]
 # Claim construction

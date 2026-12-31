@@ -20,11 +20,69 @@ browser.
 > WIPO or any other office. It is free and comes with no warranty (see
 > [LICENSE](LICENSE)).
 
+### How this was built, and what that means for you
+
+TaskForge was written with heavy help from an AI coding assistant (Claude
+Code), directed by its maintainer. Please weigh it accordingly:
+
+- **Tested:** about 270 automated checks run on every change (dates, forms,
+  backups and restore, import, encryption, the USPTO check with made-up
+  answers), plus hand checks in a browser on made-up records. Each section
+  below says what was and was not tested.
+- **Not yet reviewed** by an independent IP practitioner, docketing
+  professional or security expert. Nobody has audited the code.
+- **Not tested** against every operating system version, or with large
+  real portfolios.
+- **No keys or accounts are required.** USPTO keys are optional extras. You
+  can read every line that talks to the network in `src/research.js` and
+  `src/watch.js`, and nothing is sent anywhere until you ask.
+
+If you rely on it, keep your existing docket as the record of truth until
+you have checked TaskForge against it for a while.
+
+## Before you download: the warnings you may see
+
+TaskForge is free and is not signed with a paid publisher certificate, so
+your computer cannot check who made it. Depending on your settings, the
+first start may show one of these. They are expected and are about the
+missing signature, not about anything TaskForge does. You only see them
+the first time.
+
+| Computer | What may appear | What to do |
+| --- | --- | --- |
+| Windows | "Do you want to run this file?" | Click **Run** |
+| Windows | Blue box: "Windows protected your PC" (Microsoft Defender SmartScreen) | Click **More info**, then **Run anyway** |
+| Mac | "Apple could not verify Start-TaskForge.command is free of malware" | Click **Done**, then System Settings > Privacy & Security > **Open Anyway** |
+| Linux | The file opens in a text editor, or nothing happens | Right-click it and choose **Run as a Program**, or run `sh Start-TaskForge.command` in a terminal |
+
+Many people see no warning at all. If you want to be sure the download is
+the real one, check its SHA-256 file (see [Privacy and security](#privacy-and-security)).
+Download TaskForge only from this repository's Releases page.
+
 ## Install (about 5 minutes, once)
 
-### 1. Install Node.js
+### 1. Choose a download
 
 TaskForge runs on Node.js, a free program from the OpenJS Foundation.
+From the next release, each release offers a download with Node.js already
+inside, so there is nothing else to install:
+
+| Your computer | Download |
+| --- | --- |
+| Windows | `TaskForge-IP-<version>-windows-x64.zip` |
+| Mac with Apple silicon (M1 or later) | `TaskForge-IP-<version>-macos-arm64.zip` |
+| Older Intel Mac | `TaskForge-IP-<version>-macos-x64.zip` |
+| Linux | `TaskForge-IP-<version>-linux-x64.zip` |
+
+The `node` folder inside holds the official Node.js build from nodejs.org,
+unchanged (the release build checks it against the checksums nodejs.org
+publishes). It is about 35 to 45 MB, and the start files use it
+automatically. If one gives you trouble, use the plain download below
+with Node.js installed.
+If you take one of these, skip to step 3.
+
+**Or install Node.js yourself** and use the plain
+`TaskForge-IP-<version>.zip`:
 
 1. Go to **[nodejs.org](https://nodejs.org/en/download)**.
 2. Download the installer marked **LTS** for your computer (Windows
@@ -34,12 +92,13 @@ TaskForge runs on Node.js, a free program from the OpenJS Foundation.
 If you already have Node.js, TaskForge checks the version for you when it
 starts and tells you if it is too old (it needs 24.14 or later).
 
-### 2. Download TaskForge
+### 2. Download TaskForge (plain download)
 
-1. Open the **[latest release](https://github.com/Alonso-droid/taskforge-ip-public/releases)**.
-2. Under **Assets**, click **`TaskForge-IP-0.16.0.zip`**. That is the
-   only file you need. Ignore the two **Source code** links that GitHub adds
-   to every release.
+1. Open the **[latest release](https://github.com/Alonso-droid/taskforge-ip-public/releases/latest)**.
+2. Under **Assets**, click **`TaskForge-IP-<version>.zip`**. That is the
+   only file you need. Ignore the `.sha256` file (it is for checking the
+   download, see [Privacy and security](#privacy-and-security)) and the two **Source code** links
+   that GitHub adds to every release.
 3. Unzip it to a permanent place, for example your **Documents** folder.
    On Windows, right-click the zip and choose **Extract All** first; do not
    run TaskForge from inside the zip.
@@ -87,7 +146,7 @@ any browser. No install needed.
    same page.
 2. **Import spreadsheet** (left menu), if you already keep a docket or
    portfolio in Excel: bring in clients, matters, rights and deadlines.
-3. **Forms & letters > Client intake**: run the conflict check and open your
+3. **Letters & forms > Client intake**: run the conflict check and open your
    first matter.
 4. **Portfolio**: add the patents, trademarks or other rights and link them
    to the matter.
@@ -103,7 +162,7 @@ any browser. No install needed.
 | **Matters** | The matter desk shows everything linked to one matter: tasks, deadlines, notes, documents, the client and the IP. Report to the client from here in one click. |
 | **Portfolio** | Patents and families, trademarks, other rights, chain of title, licensing obligations and documents with file versions. The list shows each right's number, filing date, office status, matter, owner and next deadline. |
 | **Research** | Crossref literature and USPTO patent look-ups, and freedom-to-operate reviews with claim charts. |
-| **Workspace** | Forms & letters, templates, drafting with Word, Excel and PowerPoint export, and the notebook. |
+| **Workspace** | Letters & forms, templates, drafting with Word, Excel and PowerPoint export, and the notebook. |
 | **Time & billing** | Matter timers with a compact or expanded timer on every page, add or subtract time, move time between matters, a detailed time log and draft invoices, all exportable. |
 
 ### Time & billing
@@ -131,7 +190,7 @@ amount, method, reference). The invoice shows the balance due and turns
 Paid when nothing is left. Invoices > Owed by client lists each client's
 unpaid balance by how late it is (current, 1–30, 31–60, over 60 days).
 
-### Forms & letters
+### Letters & forms
 
 50 templates, written for TaskForge, grouped by area and searchable by
 name or keyword (try "NDA", "allowance" or "DMCA"). Pick one, choose the
@@ -209,7 +268,7 @@ run your firm's own procedure and record your conclusion.
 
 ### Letters: email or printed
 
-Every letter in **Forms & letters** has a **Send as** choice. **Email** drops
+Every letter in **Letters & forms** has a **Send as** choice. **Email** drops
 the letterhead and address block and signs off like an email; the letter
 choices print in full. Switch optional paragraphs on or off (summary, what
 you need from the client, cost estimate, privilege reminder and
@@ -230,6 +289,128 @@ letter-specific ones), then **Print or save as PDF**, **Download Word**,
 **Firm settings > Letter font and Letter text size** set the font and size
 of letters you download as Word files, and the font of the on-screen letter
 preview. These are saved with your firm details.
+
+## Missing deadlines
+
+Most missed deadlines start as a date nobody entered. **Today > Missing
+deadlines** lists every open patent and trademark with no open deadline,
+every active matter with nothing on the docket, and every office event
+from the last six months with no response date. A granted US patent or a
+registered US mark offers the maintenance form straight away; anything
+else offers **Add deadline**, linked to that record. If nothing is due,
+choose **No deadline needed**: it adds the tag `no-deadline`, and removing
+the tag brings the record back. Abandoned, expired, lapsed or withdrawn
+rights are left out. The count also shows on the Today overview.
+
+## New at the USPTO (optional, off by default)
+
+You don't need a USPTO key to use TaskForge. Everything else in this README
+works without one.
+
+If you want it, **Today > New at the USPTO** can check once a day whether
+anything new happened on your open US applications and marks. It is off
+until you save your own free key in Research and tick the agreement box.
+The page shows exactly what is sent (application and serial numbers and
+your key, nothing else), keeps a log of every check, and has **Check now**
+and **Turn off**. One request at a time, a pause between each; it stops at
+the first sign the USPTO wants it to slow down. Findings are leads, not
+docketed dates: record the event, read the office document, and enter the
+response date yourself.
+
+What has been tested: the request logic, stop rules and consent rules, with
+made-up USPTO answers (test/watch.test.js). Not yet tested against the
+live USPTO, so event names it recognizes may be incomplete.
+
+## Reading an office action (on this computer)
+
+Open the matter and click **Add office action** (or drop the PDF on the
+matter). TaskForge saves the PDF to the matter and reads it. For a PDF
+already on file, choose **Read the text** next to the file version.
+TaskForge finds the scanned page images in
+the PDF and reads them with the Tesseract OCR engine, which is included and
+runs on your computer. Nothing is sent anywhere. A five-page action takes
+about 15 seconds.
+
+The review shows the scanned pages beside a short summary of the action
+(for example "Final rejection of 17 claims; 3 claims allowed"). Click any
+value to see the words it was read from highlighted on the page. It reads:
+
+- the application number, and whether it matches the matter;
+- the notification date;
+- final or non-final;
+- the reply period;
+- the claims pending, allowed, rejected and objected to;
+- the rejections and their statutory basis, and the cited authorities.
+
+Anything the action says two ways comes first, for example 2 months on the
+summary form and three months in the text, or one page where the
+application number reads differently. You pick one after reading the
+pages; TaskForge does not choose, and the letter button stays off until
+you have. A value read on one page only, from a line the scanner was unsure
+of, is marked "unclear on the scan". If your choice decides the letter's
+dates, the letter form shows you a note saying so. The note is never
+printed or sent.
+
+The screen opens with: "TaskForge reads the scan to help you, and it can
+be wrong. You are responsible for checking every value against the office
+action and for everything you send or file."
+
+**Start the reporting letter** opens the final or
+non-final letter form with those values filled in and marked "from the
+scan". Dates the form suggests stay suggestions and Unverified, as with
+every form. **Save the text as a note** keeps the text on the document.
+
+What it does not do yet:
+
+- It reads scanned PDFs only. A PDF with a text layer and no page images,
+  JPEG 2000 images and encrypted PDFs are reported as not readable.
+- It is written for US patent office actions. Trademark actions are not
+  read yet.
+- It has been checked on two real office actions and one made-up one. That
+  is not enough to give an accuracy figure. Scanning can misread a digit;
+  on one of the two real scans it misread one digit of the application
+  number on the cover sheet, and the page-by-page check flagged it. Check
+  every value against the scan.
+
+## Cited references (on each office action)
+
+Open an office event (a **Prosecution event** record) and paste the list of
+cited references, one per line, for example from the Notice of References
+Cited. TaskForge keeps one document record per reference and shows each in
+one of three states:
+
+- **On file**: you attached a copy in TaskForge.
+- **Available**: a patent or published application. Links open Google
+  Patents, Espacenet, and Patent Public Search (US) or J-PlatPat (Japan) in
+  your browser. TaskForge has not read it.
+- **You need to get it**: usually a journal article or other non-patent
+  literature, or a number TaskForge could not read. The USPTO usually sends
+  copies of cited foreign documents and literature with the action; attach
+  that copy.
+
+Nothing is looked up automatically. Search links send the citation text to
+that site only when you click them. A family member or machine translation
+is not the cited document.
+
+For literature, **Find at Crossref** asks Crossref (api.crossref.org) for
+the closest match, after showing you the exact text it will send. The
+answer is labelled likely, possible or weak by how alike the titles look,
+and is never treated as confirmed until you choose **This is the cited
+paper**. Even then TaskForge records only the DOI; it has not read the paper.
+
+Once you have confirmed a DOI, **Find a free copy (Unpaywall)** can ask
+Unpaywall (api.unpaywall.org) for a free, legal copy. Unpaywall asks for
+an email address with each look-up, so TaskForge asks you for yours the
+first time, says that the DOI and that address are sent, and sends nothing
+if you leave it blank. The address is kept only in this browser; **Forget
+my email** removes it. You get a link to the copy; nothing is downloaded.
+Tested with made-up answers only.
+
+What has been tested: number reading on made-up numbers in the layouts used
+by US, EP, WO, JP (including imperial-era years), CN, KR and DE citations.
+A number whose digits don't fit is kept as text with a note, never guessed.
+Japanese numbers without a kind code are flagged, because the same number
+can name different documents. Not yet tested on real office actions.
 
 ## Morning reminders
 
@@ -291,9 +472,28 @@ backup and opens it the next time you start. Your previous workspace stays
 where it was.
 
 Backups sit in a `backups` folder next to your workspace. That protects
-against mistakes, not against a failed drive, so copy that folder to an
-external drive or another safe place now and then. Storage & backups shows
-the exact folder.
+against mistakes, not against a failed drive or a lost laptop.
+
+### Off-site backup (a second place)
+
+**Storage & backups > Off-site backup** copies one backup file a day to a
+folder you choose: your OneDrive, Dropbox, Google Drive or iCloud folder,
+or a USB drive. TaskForge suggests the synced folders it finds. The copy
+is made when TaskForge starts and, while it is closed, by the same daily
+job as morning reminders. It keeps the newest 30 copies there and leaves
+your other files alone.
+
+Leave **Encrypt the copy with a passphrase** on for any cloud folder. The
+file is then encrypted on your computer (AES-256-GCM, with a key made from
+your passphrase by scrypt) before it reaches the folder, so the cloud
+service only ever holds scrambled data. The passphrase is kept in your
+computer's secure storage so the daily copy can run on its own. **Write it
+down and keep it away from the computer.** If the computer is lost you
+need it to open the copy, and nobody can recover a forgotten passphrase.
+
+To use a copy, choose **Restore from a backup file**, pick the
+`.tfbackup` file and type its passphrase. As with every restore, TaskForge
+makes a new workspace and opens it the next time you start.
 
 Your workspace lives in a hidden **.taskforge-ip** folder in your user
 folder (`C:\Users\<you>\.taskforge-ip` on Windows, `/Users/<you>/.taskforge-ip`
@@ -308,7 +508,7 @@ happy.
 
 ## Drafting studio
 
-Workspace > Drafting writes Word memos, Excel matrices and PowerPoint
+Workspace > Blank documents writes Word memos, Excel matrices and PowerPoint
 briefings. Each opens with a live preview laid out like the export.
 
 - **Word**: use the toolbar or type `# Heading`, `## Subheading`, `- bullet`,
@@ -317,7 +517,7 @@ briefings. Each opens with a live preview laid out like the export.
   appear in Word's navigation pane and the whole memo can be restyled from
   the Styles pane. It has a title block with the date and a footer with the
   title and page numbers. Text in `[brackets]` stays highlighted until you
-  replace it. Letters from Forms & letters keep the plain letter layout.
+  replace it. Letters from Letters & forms keep the plain letter layout.
 - **Excel**: edit the grid, or paste a block of cells from Excel into it.
   Row 1 is the header: bold on navy, frozen, filterable and repeated on
   every printed page. Columns are sized to their content, rows are banded
@@ -375,7 +575,8 @@ search as a dated research note.
 
 The key is kept in your computer's own secure storage (Windows encrypted
 storage, macOS Keychain or the Linux keyring), never in your workspace or
-backups. Every
+backups. If you prefer not to paste it into the browser, double-click
+**USPTO-Key** (`.cmd` or `.command`) in the TaskForge folder instead. Every
 query asks before it leaves your computer, and only the application number
 or search phrase is sent.
 
@@ -386,14 +587,15 @@ or search phrase is sent.
 - **Only you can reach it.** TaskForge listens only to your own computer
   (127.0.0.1), and each run uses a new private key in the browser address.
   Wrong keys are slowed down. Do not share the address.
-- **Protect the computer.** TaskForge does not encrypt its file. Turn on
-  BitLocker (Windows) or FileVault (Mac), use your own user account and lock
-  the screen when you step away.
+- **Protect the computer.** TaskForge does not encrypt the workspace on
+  your computer. Turn on BitLocker (Windows) or FileVault (Mac), use your
+  own user account and lock the screen when you step away. Off-site backup
+  copies are encrypted with your passphrase when you leave that option on.
 - **Nothing is lost by accident.** History and archive keep every version.
 - **Reminders stay local.** The daily check runs on your computer through
   its own scheduler and only shows a notification.
-- **Download only from the official repository.** Use the
-  zip attached to a release on its Releases page.
+- **Download only from the official repository.** Each release has a
+  SHA-256 checksum file.
 
 TaskForge helps you manage your practice; it does not give legal advice.
 Calculated dates are suggestions until you verify them against the source.

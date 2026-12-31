@@ -11,7 +11,9 @@ import {Problem} from './validation.js';
 // operating system's secret store and its own environment override.
 export const services={
  uspto:{id:'org.taskforge.ip.uspto',account:'uspto',file:'uspto.dpapi',env:'USPTO_API_KEY',label:'USPTO'},
- tsdr:{id:'org.taskforge.ip.tsdr',account:'tsdr',file:'tsdr.dpapi',env:'USPTO_TSDR_API_KEY',label:'USPTO TSDR'}
+ tsdr:{id:'org.taskforge.ip.tsdr',account:'tsdr',file:'tsdr.dpapi',env:'USPTO_TSDR_API_KEY',label:'USPTO TSDR'},
+ // The off-site backup passphrase, stored base64url-encoded (see src/offsite.js).
+ backup:{id:'org.taskforge.ip.backup',account:'backup',file:'backup.dpapi',env:'TASKFORGE_BACKUP_PASSPHRASE',label:'backup passphrase'}
 };
 const service=name=>{if(!Object.hasOwn(services,name))throw new Problem('Unknown key',400);return services[name]};
 const fileFor=name=>join(homedir(),'.taskforge-ip',service(name).file);
@@ -83,14 +85,20 @@ function run(app,args,input,extra={},name='uspto'){
   child.stdin.end(input);
  });
 }
-const failed=()=>new Problem('Your computer’s secure key storage did not accept the key. On Linux, install a keyring such as GNOME Keyring, then try again.',409);
+// Store any secret value (already in a safe character set) under a service.
+export async function storeSecret(name,value,{runner=run,platform=process.platform}={}){
+ const {app,args,input,env}=storeCommand(platform,name);
+ await runner(app,args,input(value),env?.(value),name);
+}
+const failed=()=>new Problem('Your computer’s secure key storage did not accept the key. On Linux, install a keyring such as GNOME Keyring. You can still use the USPTO-Key launcher in the app folder.',409);
 export async function keyAction(input,{runner=run,platform=process.platform,read=savedKey}={}){
  const action=input?.action;
  if(!['save','remove','status'].includes(action)||Object.keys(input).some(k=>!['action','key','service'].includes(k)))throw new Problem('Choose save, remove or status',400);
  const name=input.service??'uspto';
+ if(!['uspto','tsdr'].includes(name))throw new Problem('Unknown key',400);
  const {env:variable,label}=service(name);
  const environment=Boolean(process.env[variable]);
- if(action==='status')return {saved:Boolean(await read(name)),environment};
+ if(action==='status'){const {readSent}=await import('./sentlog.js');return {saved:Boolean(await read(name)),environment,sent:readSent(name).slice(0,20)}}
  if(action==='save'){
   const key=typeof input.key==='string'?input.key.trim():'';
   if(!keyPattern.test(key))throw new Problem('That does not look like a '+label+' API key. Paste only the key: letters and numbers, no spaces.',400);

@@ -12,12 +12,12 @@ try{
  fixture=JSON.stringify({data,log:Object.fromEntries(data.map(r=>[r.id,w.history(r.id)]))}).replaceAll('<','\\u003c');
 }finally{w?.close();rmSync(root,{recursive:true,force:true})}
 let js='const modules={};\n';
-for(const file of ['../legacy/src/dates.js','model.js','calendar.js','time.js','views.js','practice.js','library.js','forms.js','forms-patent.js','forms-marks.js','forms-deals.js','forms-disputes.js','forms-europe.js','packs.js','appearance.js','document.js','studio.js','guide.js','handoff.js','timer.js','app.js']){
+for(const file of ['../legacy/src/dates.js','model.js','calendar.js','time.js','views.js','gaps.js','watch.js','references.js','oaread.js','oareview.js','document.js','letter.js','practice.js','library.js','forms.js','forms-patent.js','forms-marks.js','forms-deals.js','forms-disputes.js','forms-europe.js','packs.js','appearance.js','studio.js','guide.js','handoff.js','timer.js','app.js']){
  const names=[];
  let s=read(file).replace(/^import \{(.+?)\} from '(.+?)';/gm,(_,items,path)=>`const {${items.replaceAll(' as ',':')}}=modules['${basename(path)}'];`)
  .replace(/^export (function|const) (\w+)/gm,(_,type,name)=>{names.push(name);return type+' '+name});
  if(file==='app.js'){
-  s=s.replace(/async function exportOffice[\s\S]*?async function searchPublic/,'function exportOffice(){notify("Open TaskForge on your computer to export")} function downloadOffice(){notify("Open TaskForge on your computer to export")} async function searchPublic');s=s.replace(/async function importFile[\s\S]*?\n}\n/,"function importFile(){notify('Import requires the local app.')}\n");s=s.slice(0,s.indexOf('async function transfer'))+"function transfer(){notify('File actions require the local app.')}";
+  s=s.replace(/async function exportOffice[\s\S]*?async function searchPublic/,'function exportOffice(){notify("Open TaskForge on your computer to export")} function downloadOffice(){notify("Open TaskForge on your computer to export")} async function searchPublic');s=s.replace(/async function importFile[\s\S]*?\n}\n/,"function importFile(){notify('Import requires the local app.')}\n");s=s.replace(/async function restoreOffsite[\s\S]*?\n}\n/,"function restoreOffsite(){notify('Restore requires the local app.')}\n");s=s.slice(0,s.indexOf('async function transfer'))+"function transfer(){notify('File actions require the local app.')}";
   s=s.replace(/const token=[\s\S]*?let month=/,()=>`const fixture=${fixture};const localStorage={getItem(){return null},setItem(){}};
  let month=`).replace(/async function api[\s\S]*?const queryActive/,`async function api(path='',body){
  if(path.includes('storage'))return {preview:true,path:'Offline preview · temporary page only',versions:4};

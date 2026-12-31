@@ -1,3 +1,4 @@
+import {letterLayout, letterHtml} from './letter.js';
 // Forms and letters: structured legal forms with merge fields, alternative
 // paragraphs and suggested (always unverified) docket dates.
 //
@@ -108,6 +109,7 @@ export const letterFields = [
   text('clientName', 'Client name', {group: 'Client', from: 'clientName'}),
   text('repName', 'Client representative', {group: 'Client', from: 'repName'}),
   text('repTitle', 'Representative title', {group: 'Client', from: 'repTitle'}),
+  text('greeting', 'Greeting (optional)', {group: 'Client', help: 'How the letter opens after “Dear”, for example “Ms. Example” or “Jordan”. Left empty, the letter uses the name above exactly as entered.'}),
   text('ourRef', 'Our reference', {group: 'Client', from: 'ourRef'}),
   text('yourRef', 'Client reference', {group: 'Client'})
 ];
@@ -204,7 +206,8 @@ export function withOptions(form) {
 }
 
 // Shown wherever templates, letters or suggested dates appear.
-export const templateNotice = 'Templates are starting points, not legal advice. They are written for US practice, with some EPO and WIPO letters. Check every statement, date, fee and citation against current law, the official record and your client’s facts before you send anything. You are responsible for what goes out under your name.';
+export const templateNoticeLead = 'You are responsible for what goes out under your name.';
+export const templateNotice = 'This template is a starting point, not legal advice. Most templates are for US practice; a few are for the European Patent Office (EPO) and WIPO. Check every statement, date, fee and citation against current law, the official record and your client’s facts before you send anything. ' + templateNoticeLead;
 
 // Plain text for an email body: no ** markers, headings as their own lines.
 export function emailParts(text) {
@@ -1004,6 +1007,10 @@ export function render(form, values, choices = {}) {
     if (!has(key)) return '[' + (f?.label || key).replace(/ \(optional\)$/, '').toUpperCase() + ']';
     return f?.type === 'date' || iso.test(values[key]) ? longDate(values[key]) : String(values[key]).trim();
   });
+  // The greeting the user typed replaces the name in "Dear …:". TaskForge
+  // never guesses a title or a surname.
+  const greeting = String(values.greeting ?? '').trim().replace(/^Dear\s+/i, '').replace(/[:,]$/, '').trim();
+  if (greeting && fieldMap.greeting) s = s.replace(/^Dear [^\n]*?([:,])$/m, (_, end) => `Dear ${greeting}${end}`);
   return s.replace(/\n{3,}/g, '\n\n').trim();
 }
 
@@ -1149,21 +1156,25 @@ export function filler(form, state, rows, {button, options}) {
     const v = state.values[f.key] ?? '';
     const attrs = `name="${f.key}" data-form-field="1"`;
     const auto = f.from && state.filled?.has(f.key) ? ' <small class="auto">from matter</small>' : '';
+    const scan = state.scanned?.[f.key] ? ` <small class="auto scan">from the scan, page ${state.scanned[f.key]} · check it</small>` : '';
     const suggested = f.compute && !state.overridden.has(f.key) && v ? ' <small class="auto">suggested</small>' : '';
     if (f.optional) return `<label class="check"><input type="checkbox" ${attrs} value="yes" ${v === 'yes' ? 'checked' : ''}> ${h(f.label)}</label>`;
     const tag = f.type === 'select' ? `<select ${attrs}>${options(f.options.map(o => [o, o || 'Choose…']), v)}</select>`
       : f.type === 'textarea' ? `<textarea ${attrs} rows="3">${h(v)}</textarea>`
       : `<input ${attrs} type="${f.type === 'date' ? 'date' : 'text'}" value="${h(v)}" ${f.required ? 'required' : ''}>`;
-    return `<label class="${f.type === 'textarea' ? 'full' : ''}">${h(f.label)}${f.required ? ' *' : ''}${auto}${suggested}${tag}${f.help ? `<small>${h(f.help)}</small>` : ''}</label>`;
+    return `<label class="${f.type === 'textarea' ? 'full' : ''}">${h(f.label)}${f.required ? ' *' : ''}${auto}${scan}${suggested}${tag}${f.help ? `<small>${h(f.help)}</small>` : ''}</label>`;
   };
   const choices = form.choices.length ? `<details open><summary>Choose the wording</summary><div class="grid">${form.choices.map(c =>
     `<label>${h(c.label)}<select data-choice="${c.id}">${options(c.options.map(o => [o[0], o[0]]), state.choices[c.id] || c.options[0][0])}</select></label>`).join('')}</div></details>` : '';
+  // Reporting letters on an office action can be filled from the PDF itself.
+  const fromPdf = ['finalOA', 'pNonFinal'].includes(form.id) && !state.scanned ? `<div class="oafill"><p><b>Have the office action PDF?</b> TaskForge can read it on this computer and fill in this letter for you to check.</p><label class="button filepick primary">Fill this in from the PDF<input type="file" data-oafile="${h(state.matter || '')}" accept=".pdf,.png,.jpg,.jpeg"></label></div>` : '';
   return `<form id="filler">
-  <p class="notice"><b>Note:</b> ${h(form.prospect ? 'This saves a contact only. It does not open a matter, run a conflict check or create an attorney-client relationship.' : templateNotice)}</p>
+  ${fromPdf}
+  ${form.prospect ? `<p class="notice"><b>Note:</b> ${h('This saves a contact only. It does not open a matter, run a conflict check or create an attorney-client relationship.')}</p>` : `<p class="notice duty"><b>${h(templateNoticeLead)}</b> ${h(templateNotice.slice(0, -templateNoticeLead.length - 1))} This note is for you and is not printed or sent.</p>`}
   <p>${h(form.guidance)}</p>
   ${form.intake ? '<h2>Conflict heads-up</h2><p class="tip">TaskForge compares the names you enter with the people and organizations already in this workspace, including former names. It is a heads-up, not a conflict check: it cannot see other systems, spelling it does not recognize, or relationships nobody recorded. You must run your firm’s own conflict procedure and decide.</p><div id="conflicts"></div>' : `<div class="row picker"><label class="grow">Matter<select id="formMatter">${options([['', 'No matter · fill in by hand'], ...matters.map(m => [m.id, [m.number, m.title].filter(Boolean).join(' · ')])], state.matter || '')}</select></label></div>`}
   <div class="writerLayout docx"><div>
-  ${groups.map((g, i) => `<details ${i < 2 || g === 'Optional paragraphs' ? 'open' : ''}><summary>${h(g)}</summary><div class="grid">${form.fields.filter(f => f.group === g).map(field).join('')}</div></details>`).join('')}
+  ${groups.map((g, i) => `<details ${i < 2 || g === 'Optional paragraphs' || form.fields.some(f => f.group === g && state.scanned?.[f.key]) ? 'open' : ''}><summary>${h(g)}</summary><div class="grid">${form.fields.filter(f => f.group === g).map(field).join('')}</div></details>`).join('')}
   ${choices}
   </div><div><div class="row spread"><b>${h(form.output)} preview <span id="formMode" class="badge"></span></b><small id="formCount"></small></div><div id="formPreview" class="letter"></div></div></div>
   ${form.prospect ? '<div id="formDates" hidden></div>' : '<h2>Suggested docket dates</h2><div id="formDates"></div>'}
@@ -1188,10 +1199,15 @@ export function conflictsHtml(hits, link) {
 export const isMatterLinked = (rows, matter, r) => related(matter, r);
 
 // Paper-style HTML for a letter or memo: headings, **bold**, highlighted [PROMPTS].
-export function paperHtml(text) {
+// Letters get the shared letter layout (web/letter.js); anything else, such
+// as an invoice, keeps the plain paper.
+export function paperHtml(text, opts = {}) {
+  const L = letterLayout(text);
+  if (L.salutation && (L.legend || L.re.length || L.closing)) return '<section class="paper letterpaper">' + letterHtml(text, opts) + '</section>';
   const inline = line => h(line)
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
     .replace(/\[([^\]\n]+)\]/g, '<mark>[$1]</mark>');
-  return '<section class="paper">' + String(text).split('\n').slice(0, 3000).map(line =>
+  const notes = (opts.notes || []).length ? `<div class="pnote" role="note"><b>Note for you, not printed or sent.</b> ${opts.notes.map(h).join(' ')}</div>` : '';
+  return notes + '<section class="paper">' + String(text).split('\n').slice(0, 3000).map(line =>
     line.startsWith('# ') ? '<h2>' + inline(line.slice(2)) + '</h2>' : inline(line)).join('\n') + '</section>';
 }

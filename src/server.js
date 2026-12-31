@@ -9,11 +9,14 @@ import {readProfile,saveProfile} from './settings.js';
 import {listBackups,backupAction,backupNow} from './backups.js';
 import {readBilling,saveBilling,timeAction} from './billing.js';
 import {reminderState,reminderAction} from './reminders.js';
+import {offsiteState,offsiteAction,restoreFile} from './offsite.js';
+import {watchState,watchAction} from './watch.js';
 import {preview as importPreview,commit as importCommit} from './importer.js';
 import {parseUniqueJson} from '../legacy/src/json.js';
 import {safeError} from './workspace.js';
 import {requireThat,Problem} from './validation.js';
-const files=new Map(['index.html','app.css','studio.js','guide.js','library.js','handoff.js','practice.js','app.js','calendar.js','model.js','views.js','forms.js','forms-patent.js','forms-marks.js','forms-deals.js','forms-disputes.js','forms-europe.js','packs.js','appearance.js','document.js','time.js','timer.js'].map(name=>[
+import {readJob} from './oajobs.js';
+const files=new Map(['index.html','app.css','studio.js','guide.js','library.js','handoff.js','practice.js','app.js','calendar.js','model.js','views.js','forms.js','forms-patent.js','forms-marks.js','forms-deals.js','forms-disputes.js','forms-europe.js','gaps.js','watch.js','references.js','oaread.js','oareview.js','letter.js','packs.js','appearance.js','document.js','time.js','timer.js'].map(name=>[
  name==='index.html'?'/':'/'+name,
  [name.endsWith('js')?'text/javascript':name.endsWith('css')?'text/css':'text/html',readFileSync(new URL('../web/'+name,import.meta.url))]
 ]));
@@ -77,6 +80,21 @@ export function startServer(store,{port=8787,host='127.0.0.1'}={}){
    if(req.url==='/api/reminders'&&req.method==='POST')return json(200,reminderAction(store,await read(req)));
    if(req.url==='/api/backups'&&req.method==='GET')return json(200,listBackups(store));
    if(req.url==='/api/backups'&&req.method==='POST')return json(200,backupAction(store,await read(req)));
+   if(req.url==='/api/read-file'&&req.method==='POST')return json(200,readJob(store,await read(req)));
+   if(req.url==='/api/watch'&&req.method==='GET')return json(200,await watchState(store));
+   if(req.url==='/api/watch'&&req.method==='POST')return json(200,await watchAction(store,await read(req)));
+   if(req.url==='/api/offsite'&&req.method==='GET')return json(200,await offsiteState(store));
+   if(req.url==='/api/offsite'&&req.method==='POST')return json(200,await offsiteAction(store,await read(req)));
+   // Restore from a backup file the user picks: bytes in, a new workspace out.
+   if(req.url==='/api/offsite/restore'&&req.method==='POST'){
+    requireThat(req.headers['content-type']==='application/octet-stream','Binary upload required',415);
+    let passphrase='';
+    try{passphrase=Buffer.from(String(req.headers['x-passphrase']||''),'base64').toString('utf8')}catch{throw new Problem('Invalid passphrase')}
+    const parts=[];let size=0;
+    for await(const part of req){size+=part.length;requireThat(size<=1024**3,'That file is larger than any TaskForge backup.',413);parts.push(part)}
+    requireThat(req.complete,'Interrupted upload');
+    return json(200,restoreFile(store,Buffer.concat(parts),passphrase));
+   }
    if(req.url==='/api/storage'&&req.method==='GET'){
     const stats=store.db.prepare('SELECT count(*) versions,coalesce(sum(size),0) bytes FROM evidence').get();
     return json(200,{path:store.file,...stats,uspto:Boolean(process.env.USPTO_API_KEY)});

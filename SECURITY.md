@@ -24,14 +24,15 @@ Supported versions: the latest release only.
 | Other people on your network | Listens on 127.0.0.1 only; nothing is reachable from another machine | Never forward, tunnel or proxy the port |
 | Other programs on your computer guessing the token | 256-bit random token, constant-time comparison, 20 wrong tries a minute then a pause | Keep malware off the machine |
 | Someone with your user account or your disk | Nothing; the workspace and backups are plain SQLite | Full-disk encryption (BitLocker or FileVault), a private account, a screen lock |
-| Lost or broken drive | Daily automatic backup on start, Back up now, restore into a new file | Copy backups to a separate drive |
-| A malicious copy of TaskForge | Nothing inside the app can detect it | Download only from the official repository or its Releases page |
+| Lost or broken drive | Daily automatic backup on start and from the daily job, Back up now, restore into a new file, and an optional daily off-site copy to a folder you choose | Turn on the off-site backup, or copy backups to a separate drive |
+| A cloud service holding the off-site copy | The copy is encrypted before it leaves the workspace folder: AES-256-GCM, key from your passphrase by scrypt (N=2^17, r=8, p=1), header authenticated, checksum checked on restore | Keep encryption on for cloud folders; use a long passphrase and write it down away from the computer |
+| A malicious copy of TaskForge | Nothing inside the app can detect it | Download only from the official repository or its Releases page and check the SHA-256 file |
 | Mistaken deadlines | Every calculated date is saved Unverified with its basis | Verify every date against the source |
 
 ## Downloads
 
-The maintainer attaches each release zip by hand from the code in this
-repository. Downloads are not signed. TaskForge has no npm dependencies, no install step and
+Each release download is built from a tagged version of the code and comes
+with a `.sha256` file. Downloads are not signed. TaskForge has no npm dependencies, no install step and
 no auto-updater, so nothing else is downloaded when it runs. The only network
 requests it ever makes are research look-ups you confirm one by one.
 
@@ -82,8 +83,12 @@ A verifier name is an assertion by a single user, not proof of identity.
 The database, journals, manifest, original JSON, history and backups are
 plaintext. Use a private OS account, restricted directory ACLs, device
 encryption and separately protected backups. POSIX modes do not configure
-Windows ACLs. File encryption, SQLCipher and managed key recovery would
-require a separate design and testing. No custom encryption is implemented.
+Windows ACLs. Encryption of the live workspace (SQLCipher or similar)
+and managed key recovery would require a separate design and testing. Only
+off-site backup copies are encrypted, with Node's built-in AES-256-GCM and
+scrypt; the passphrase sits in the operating system's secure storage (or
+the TASKFORGE_BACKUP_PASSPHRASE variable), so anyone who can use your
+account can make or open copies. A forgotten passphrase cannot be recovered.
 No upload scanner, general request rate limiting (only wrong tokens are slowed down), comprehensive resource quota, automatic
 retention or irreversible purge. The complete active and archived dataset
 reaches the authorized tab. External local processes with disk access can
@@ -162,7 +167,8 @@ DPAPI on Windows, where it reaches PowerShell through that process's own environ
 backup, a log or an error message. The endpoint can report whether a key is
 saved (status), save it and remove it. It never returns the key. The
 status check runs only when the US patents tab is opened, not on startup,
-and does not claim the key is valid.
+and does not claim the key is valid. The USPTO-Key launcher remains as an
+alternative for users who prefer not to paste the key into a browser.
 
 ## Calendar and email
 

@@ -3,6 +3,7 @@ import {cleanText,only,requireThat} from './validation.js';
 import {presentation} from './slides.js';
 import {letterFonts,letterSizes} from './settings.js';
 import {docBlocks,inlineRuns,memoDate,column} from '../web/document.js';
+import {letterLayout} from '../web/letter.js';
 
 // Closed set of OOXML parts. Never extract or interpret user-supplied ZIPs.
 function zip(parts){
@@ -29,23 +30,6 @@ function zip(parts){
 const base='http://schemas.openxmlformats.org/';
 const rel=base+'officeDocument/2006/relationships';
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-// Letters: **text** becomes a bold run. The letter layout omits the title
-// heading and uses a plain black body suitable for correspondence.
-// Optional letter style from the firm settings. Only listed fonts and sizes
-// are accepted, so nothing else can reach the document XML.
-function word(title,text,letter,font='Calibri',points=11){
- const half=Math.round(points*2);
- const runs=(value,heading)=>value.split(/(\*\*.+?\*\*)/).filter(Boolean).map(part=>{
-  const bold=heading||/^\*\*.+\*\*$/.test(part);
-  const body=bold&&!heading?part.slice(2,-2):part;
-  const color=letter?'000000':heading?'244D84':'19283B';
-  const size=letter?(heading?half+2:half):(heading?32:23);
-  return `<w:r><w:rPr><w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:cs="${font}"/>${bold?'<w:b/>':''}<w:color w:val="${color}"/><w:sz w:val="${size}"/></w:rPr><w:t xml:space="preserve">${esc(body)}</w:t></w:r>`;
- }).join('');
- const paragraph=(value,heading)=>`<w:p><w:pPr><w:spacing w:before="${heading?240:0}" w:after="${letter?120:140}"/>${letter&&!heading?'<w:jc w:val="both"/>':''}</w:pPr>${runs(value,heading)}</w:p>`;
- const lines=text.split('\n').map(s=>s.startsWith('# ')?paragraph(s.slice(2),true):paragraph(s,false)).join('');
- return `<w:document xmlns:w="${base}wordprocessingml/2006/main"><w:body>${letter?'':paragraph(title,true)}${lines}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>`;
-}
 // ---------- Word memo ----------
 // Memos (everything except letters) use real Word styles: Title, Heading 1,
 // Heading 2, lists, Quote and a footer with page numbers. Users can restyle
@@ -85,6 +69,85 @@ ${style('Footer','footer','<w:tabs><w:tab w:val="right" w:pos="9360"/></w:tabs><
  const field=code=>`<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ${code} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>`;
  const footer=`<w:ftr xmlns:w="${W}" xmlns:r="${rel}"><w:p><w:pPr><w:pStyle w:val="Footer"/><w:pBdr><w:top w:val="single" w:sz="4" w:space="6" w:color="D0D7E2"/></w:pBdr></w:pPr><w:r><w:t xml:space="preserve">${esc(title)}</w:t></w:r><w:r><w:tab/><w:t xml:space="preserve">Page </w:t></w:r>${field('PAGE')}<w:r><w:t xml:space="preserve"> of </w:t></w:r>${field('NUMPAGES')}</w:p></w:ftr>`;
  const document=`<w:document xmlns:w="${W}" xmlns:r="${rel}"><w:body>${p('Title',memoRuns(title))}${p('Subtitle',`<w:r><w:t xml:space="preserve">Memorandum · ${esc(memoDate())}</w:t></w:r>`)}${body}<w:sectPr><w:footerReference w:type="default" r:id="rId3"/><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="576" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+ return {document,styles,numbering,footer};
+}
+
+// ---------- Word letter ----------
+// The same layout as the on-screen letter (web/letter.js): letterhead with a
+// rule, small-caps delivery line and legend, address block, a hanging Re:
+// block, small-caps headings in the body face, real bulleted and numbered
+// lists, key dates as a ruled table, a signature space and a footer with the
+// firm, our reference and page numbers. Everything uses named Word styles,
+// so the firm can restyle the letter from Word's Styles pane.
+function letterDoc(text,font,points){
+ const L=letterLayout(text),half=Math.round(points*2),pt=n=>Math.round(n*20);
+ const runs=(line,extra='')=>inlineRuns(line).flatMap(run=>run.text.split(/(\[[^\]\n]+\])/).filter(Boolean).map(t=>({...run,text:t,prompt:/^\[[^\]\n]+\]$/.test(t)})))
+  .map(r=>`<w:r>${r.bold||r.italic||r.prompt||extra?`<w:rPr>${extra}${r.bold?'<w:b/>':''}${r.italic?'<w:i/>':''}${r.prompt?'<w:highlight w:val="yellow"/>':''}</w:rPr>`:''}<w:t xml:space="preserve">${esc(r.text)}</w:t></w:r>`).join('');
+ const p=(style,body,ppr='')=>`<w:p><w:pPr><w:pStyle w:val="${style}"/>${ppr}</w:pPr>${body}</w:p>`;
+ const br='<w:r><w:br/></w:r>';
+ const lines=(list,extra)=>list.map(l=>runs(l,extra)).join(br);
+ const noBorders='<w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders>';
+ const cell=(w,body,borders='')=>`<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${borders}</w:tcPr>${body}</w:tc>`;
+ const out=[];
+ if(L.head){
+  const addr=L.head.lines.flatMap(l=>l.split('\n'));
+  out.push(`<w:tbl><w:tblPr><w:tblW w:w="9360" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/><w:bottom w:val="single" w:sz="6" w:space="0" w:color="000000"/></w:tblBorders><w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/><w:bottom w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="5000"/><w:gridCol w:w="4360"/></w:tblGrid><w:tr>${cell(5000,p('LetterFirm',runs(L.head.firm),'<w:spacing w:after="0"/>'),'<w:vAlign w:val="bottom"/>')}${cell(4360,p('LetterAddress',lines(addr)),'<w:vAlign w:val="bottom"/>')}</w:tr></w:tbl>`);
+  out.push(p('Normal','','<w:spacing w:after="240"/>'));
+ }
+ if(L.date)out.push(p('Normal',runs(L.date),'<w:spacing w:after="0"/>'));
+ if(L.send)out.push(p('Normal',runs(L.send,'<w:smallCaps/>'),'<w:spacing w:after="240"/>'));
+ else if(L.date)out.push(p('Normal','','<w:spacing w:after="0"/>'));
+ if(L.legend)out.push(p('LetterLegend',runs(L.legend.toLowerCase().replace(/(^|[\s·-])([a-z])/g,(m,a,b)=>a+b.toUpperCase()))));
+ if(L.to.length)out.push(p('Normal',lines(L.to),'<w:spacing w:after="240"/>'));
+ if(L.re.length)out.push(`<w:tbl><w:tblPr><w:tblW w:w="9360" w:type="dxa"/><w:tblLayout w:type="fixed"/>${noBorders}<w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="800"/><w:gridCol w:w="8560"/></w:tblGrid><w:tr>${cell(800,p('LetterRe',runs('Re:')))}${cell(8560,p('LetterRe',lines(L.re)))}</w:tr></w:tbl>`,p('Normal','','<w:spacing w:after="0"/>'));
+ if(L.salutation)out.push(p('Normal',runs(L.salutation)));
+ const listIds=[];
+ const blocks=list=>{for(const b of list){
+  if(b.type==='heading')out.push(p('LetterHeading',runs(b.text)));
+  else if(b.type==='p')out.push(p('Normal',runs(b.text)));
+  else if(b.type==='quote')out.push(p('Quote',runs(b.text)));
+  else if(b.type==='list')b.items.forEach((i,k)=>out.push(p('ListParagraph',runs(i.text),`<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>${k===b.items.length-1?'<w:spacing w:after="160"/>':''}`)));
+  else if(b.type==='numbered'){listIds.push(b.start);const id=1+listIds.length;b.items.forEach((i,k)=>out.push(p('ListParagraph',runs(i.text),`<w:numPr><w:ilvl w:val="0"/><w:numId w:val="${id}"/></w:numPr>${k===b.items.length-1?'<w:spacing w:after="160"/>':''}`)));}
+  else if(b.type==='terms'){
+   const line=(top,bottom)=>`<w:tcBorders>${top?'<w:top w:val="single" w:sz="6" w:space="0" w:color="000000"/>':''}${bottom?'<w:bottom w:val="single" w:sz="4" w:space="0" w:color="B5B5B5"/>':''}</w:tcBorders>`;
+   const rows=b.items.map((i,k)=>i.term
+    ?`<w:tr><w:trPr><w:cantSplit/></w:trPr>${cell(2200,p('LetterTable',runs(i.term,'<w:b/>')),line(k===0,true))}${cell(7160,p('LetterTable',runs(String(i.rest).replace(/^[a-z]/,c=>c.toUpperCase()))),line(k===0,true))}</w:tr>`
+    :`<w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:tcPr><w:tcW w:w="9360" w:type="dxa"/><w:gridSpan w:val="2"/>${line(k===0,false)}</w:tcPr>${p('LetterTableNote',runs(i.text))}</w:tc></w:tr>`).join('');
+   out.push(`<w:tbl><w:tblPr><w:tblW w:w="9360" w:type="dxa"/><w:tblLayout w:type="fixed"/>${noBorders}<w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="120" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="2200"/><w:gridCol w:w="7160"/></w:tblGrid>${rows}</w:tbl>`,p('Normal','','<w:spacing w:after="0"/>'));
+  }
+ }};
+ blocks(L.body);
+ if(L.closing){
+  out.push(p('Normal',runs(L.closing.valediction),'<w:keepNext/><w:spacing w:before="200" w:after="0"/>'));
+  out.push(p('Normal','',`<w:keepNext/><w:spacing w:after="0" w:line="${L.closing.rule?pt(40):pt(12)}" w:lineRule="exact"/>`));
+  out.push(p('Normal',lines(L.closing.lines),'<w:spacing w:after="240"/>'));
+ }
+ for(const t of L.tail)out.push(p('LetterTail',runs(t.label+': ')+lines(String(t.text).split('\n'))));
+ if(L.after.length){out.push(p('Normal','','<w:spacing w:before="240" w:after="0"/>'));blocks(L.after);}
+ const fonts=`<w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:eastAsia="${font}" w:cs="${font}"/>`;
+ const style=(id,name,ppr,rpr)=>`<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr>${ppr}</w:pPr><w:rPr>${rpr}</w:rPr></w:style>`;
+ const sz=n=>`<w:sz w:val="${Math.round(n*2)}"/><w:szCs w:val="${Math.round(n*2)}"/>`;
+ const styles=`<w:styles xmlns:w="${W}"><w:docDefaults><w:rPrDefault><w:rPr>${fonts}<w:color w:val="000000"/><w:sz w:val="${half}"/><w:szCs w:val="${half}"/><w:lang w:val="en-US"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="${pt(8)}" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
+<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>
+${style('LetterFirm','Letter Firm','<w:spacing w:after="0"/>',`<w:b/><w:smallCaps/><w:spacing w:val="30"/>${sz(points+4)}`)}
+${style('LetterAddress','Letter Address','<w:jc w:val="right"/><w:spacing w:after="0" w:line="240" w:lineRule="auto"/>',sz(Math.max(8,points-2.5)))}
+${style('LetterLegend','Letter Legend',`<w:spacing w:after="${pt(12)}"/>`,'<w:b/><w:smallCaps/><w:spacing w:val="10"/>')}
+${style('LetterRe','Letter Re','<w:spacing w:after="0"/>','<w:b/>')}
+${style('LetterHeading','Letter Heading',`<w:keepNext/><w:keepLines/><w:spacing w:before="${pt(13)}" w:after="${pt(5)}"/>`,'<w:b/><w:smallCaps/><w:spacing w:val="8"/>')}
+${style('ListParagraph','List Paragraph',`<w:spacing w:after="${pt(3)}"/><w:ind w:left="432" w:hanging="288"/>`,'')}
+${style('LetterTable','Letter Table','<w:spacing w:after="0" w:line="252" w:lineRule="auto"/>',sz(points-0.5))}
+${style('LetterTableNote','Letter Table Note','<w:spacing w:before="40" w:after="0"/>',`<w:i/>${sz(points-1.5)}`)}
+${style('LetterTail','Letter Enclosures','<w:spacing w:after="40"/>',sz(points-1))}
+${style('Quote','Quote','<w:ind w:left="576" w:right="576"/>','<w:i/>')}
+${style('Footer','footer','<w:tabs><w:tab w:val="right" w:pos="9360"/></w:tabs><w:spacing w:after="0"/>',sz(Math.max(8,points-2.5)))}
+</w:styles>`;
+ const level=(fmt,txt)=>`<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="${fmt}"/><w:lvlText w:val="${txt}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="432" w:hanging="288"/></w:pPr></w:lvl>`;
+ const numbering=`<w:numbering xmlns:w="${W}"><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="singleLevel"/>${level('bullet','•')}</w:abstractNum><w:abstractNum w:abstractNumId="1"><w:multiLevelType w:val="singleLevel"/>${level('decimal','%1.')}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>${listIds.map((start,i)=>`<w:num w:numId="${2+i}"><w:abstractNumId w:val="1"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="${start}"/></w:lvlOverride></w:num>`).join('')}</w:numbering>`;
+ const field=code=>`<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ${code} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>`;
+ const ref=L.re.find(r=>/^Our Ref\.?:/i.test(r));
+ const left=[L.head?.firm,ref].filter(Boolean).map(s=>s.replace(/\*\*/g,'')).join(' · ');
+ const footer=`<w:ftr xmlns:w="${W}" xmlns:r="${rel}"><w:p><w:pPr><w:pStyle w:val="Footer"/><w:pBdr><w:top w:val="single" w:sz="4" w:space="4" w:color="999999"/></w:pBdr></w:pPr><w:r><w:t xml:space="preserve">${esc(left)}</w:t></w:r><w:r><w:tab/><w:t xml:space="preserve">Page </w:t></w:r>${field('PAGE')}<w:r><w:t xml:space="preserve"> of </w:t></w:r>${field('NUMPAGES')}</w:p></w:ftr>`;
+ const document=`<w:document xmlns:w="${W}" xmlns:r="${rel}"><w:body>${out.join('')}<w:sectPr><w:footerReference w:type="default" r:id="rId3"/><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1080" w:right="1440" w:bottom="1296" w:left="1440" w:header="720" w:footer="576" w:gutter="0"/></w:sectPr></w:body></w:document>`;
  return {document,styles,numbering,footer};
 }
 
@@ -139,9 +202,8 @@ export function office(input){
  }
  const root={docx:'word/document.xml',xlsx:'xl/workbook.xml',pptx:'ppt/presentation.xml'}[format];
  relationships('_rels/.rels',[['officeDocument',root]]);
- if(format==='docx'&&layout==='letter')part(root,'wordprocessingml.document.main',word(title,text,true,font||'Calibri',Number(size||11)));
- if(format==='docx'&&layout!=='letter'){
-  const m=memo(title,text,font||'Calibri',Number(size||11));
+ if(format==='docx'){
+  const m=layout==='letter'?letterDoc(text,font||'Cambria',Number(size||11)):memo(title,text,font||'Calibri',Number(size||11));
   part(root,'wordprocessingml.document.main',m.document);
   part('word/styles.xml','wordprocessingml.styles',m.styles);
   part('word/numbering.xml','wordprocessingml.numbering',m.numbering);

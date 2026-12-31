@@ -28,7 +28,8 @@ const senderFields = [
   text('firmEmail', 'Firm email (signature)', {group: 'Letter', from: 'firmEmail'}),
   text('firmPhone', 'Firm phone (signature)', {group: 'Letter', from: 'firmPhone'}),
   text('clientName', 'Our client', {group: 'Letter', from: 'clientName'}),
-  text('ourRef', 'Our reference', {group: 'Letter', from: 'ourRef'})
+  text('ourRef', 'Our reference', {group: 'Letter', from: 'ourRef'}),
+  text('greeting', 'Greeting (optional)', {group: 'Letter', help: 'How the letter opens after “Dear”, for example “Mr. Sample” or “Sir or Madam”. Left empty, the letter uses the recipient’s name exactly as entered.'})
 ];
 const responseDays = pick('replyDays', 'Reply requested within', ['14 days', '10 days', '21 days', '30 days'], {group: 'Letter'});
 const replyBy = v => addDays(v.letterDate, parseInt(v.replyDays, 10) || 14);

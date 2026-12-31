@@ -4,8 +4,8 @@ import {templates,starters,argumentsBank} from './library.js';
 import {packCount} from './packs.js';
 import {forms,formById,formsPage,filler,context,initial,withComputed,render as renderForm,openPrompts,suggestedDates,datesHtml,conflicts,conflictsHtml,intakeRecords,prospectRecord,paperHtml,emailParts,matchesTerms} from './forms.js';
 let guidance='guided',calendarItems=[];
-import {draftKind,storageNotice,storagePage,guide,desk,composer,proof,formatText,research,resultCards,settingsPage,backupsCard,remindersCard,importPage,welcome} from './studio.js';
-let importState={kind:'matter'},reminders=null,storage,results=[],lastSearch={},sample=false,profile={},backupList=null,keyState=null,contentDirty=false;
+import {draftKind,storageNotice,storagePage,guide,desk,composer,proof,formatText,research,resultCards,settingsPage,backupsCard,offsiteCard,remindersCard,importPage,welcome} from './studio.js';
+let watch=null,offsite=null,importState={kind:'matter'},reminders=null,storage,results=[],lastSearch={},sample=false,profile={},backupList=null,keyState=null,contentDirty=false;
 
 import {spaces,practice,versions,overview,icon} from './practice.js';
 import {isTime,isEntry,isInvoice,entryData,invoiceData,entries,running,parseDuration,hms,logRows,activityTable,summaryTable,reportText,invoiceText,invoiceTable,toCsv,filterEntries,matterLabel,clientsOfMatter,mattersFor,parseMoney,money} from './time.js';
@@ -16,6 +16,12 @@ const focusIds={};
 import {calendar,shiftMonth,csv,gaps,needsVerification,docketReport} from './calendar.js';
 import {types,fields,roles,day,importTemplates} from './model.js';
 import {load as loadLook,save as saveLook,apply as applyLook,readForm as readLook,defaults as lookDefaults,appearanceCard} from './appearance.js';
+import {docketGaps,gapsPage,noDeadlineTag} from './gaps.js';
+import {watchPage,usptoCard,handCheckTag,stepFor,taskDays} from './watch.js';
+import {readAction} from './oaread.js';
+import {letterLayout} from './letter.js';
+import {progressHtml,reviewHtml,letterValues,textNote,choices} from './oareview.js';
+import {referencesCard,readList,citedTag,crossrefQuery,matchLine,confirmedDoi} from './references.js';
 import {groups,labels,active,open,docket,late,taskLate,select,matches,inWindow,byDate,byChange,related,escapeHtml as h} from './views.js';
 const $=id=>document.getElementById(id);
 const panel=$('panel');
@@ -142,7 +148,9 @@ function render(){
  else if(key==='Cases')html+=cases(rows,focusIds.Cases,ui);
  else if(key==='Templates')html+=templates(rows,ui);
  else if(key==='Forms')html+=formsPage(ui);
- else if(key==='Storage'){html+=storagePage(storage,ui)+backupsCard(storage?.preview?{preview:true}:backupList,ui);if(!backupList&&!storage?.preview)loadBackups()}
+ else if(key==='Watch'){html+=watchPage(storage?.preview?{preview:true}:watch,rows,{...ui,h});if(!watch&&!storage?.preview)loadWatch()}
+ else if(key==='Gaps')html+=gapsPage(docketGaps(rows,{today:day()}),{...ui,h});
+ else if(key==='Storage'){html+=storagePage(storage,ui)+backupsCard(storage?.preview?{preview:true}:backupList,ui)+offsiteCard(storage?.preview?{preview:true}:offsite,ui);if(!backupList&&!storage?.preview)loadBackups();if(!offsite&&!storage?.preview)loadOffsite()}
  else if(key==='Guide')html+=guide(ui);
  else if(key==='Lookup'){html+=research(storage,lastSearch.provider,lastSearch.field,lastSearch,keyStates.uspto,keyStates.tsdr);const service=lastSearch.provider==='uspto'?'uspto':['trademark','tsdr'].includes(lastSearch.provider)?'tsdr':'';if(service&&!keyStates[service]&&!storage?.preview)loadKeyState(service)}
  else if(key==='Studio'||key==='note')html+=desk(rows,ui,key==='Studio');
@@ -172,9 +180,9 @@ else{
   report=isDocket?filtered.filter(r=>key!=='Calendar'||r.due.startsWith(month+'-')):[];
   if(!['Search','Archive','Recent'].includes(key)){
    const kind=newKind(key);
-   html+='<div class="row addbar">'+button('create','＋ Add '+(kind==='person'?'contact':types[kind][0].toLowerCase()),'','primary')+
+   html+='<div class="row addbar">'+button('create','＋ Add '+(kind==='person'?'contact':kind==='organization'?'client or organization':types[kind][0].toLowerCase()),'','primary')+
     (key==='person'||key==='organization'?button('form','＋ Possible new client','prospect')+button('form','Client intake (opens a matter)','intake','link'):'')+
-    (isDocket?'<small>Or fill in a letter in Forms &amp; letters: its suggested dates can be added to the docket.</small>':'')+'</div>';
+    (isDocket?'<small>Or fill in a letter in Letters &amp; forms: its suggested dates can be added to the docket.</small>':'')+'</div>';
   }
   html+='<details class="refine" '+(Object.keys(filters).length?'open':'')+'><summary>Filter and sort</summary><div class="row filters">'+tools+button('reset','Reset')+'</div></details>';
   if(report.length)html+='<div class="row">'+(report.some(docket)?button('calendarCopy','Export open dates · .ics')+button('docketReport','Docket report · Word'):'')+button('export','Export CSV ('+report.length+')')+'</div>';
@@ -190,6 +198,23 @@ function modal(title,html){
  if(!panel.open)panel.showModal();
  panel.scrollTop=0;
 }
+const citedFor=event=>rows.filter(d=>!d.deleted&&d.kind==='document'&&String(d.tags||'').includes(citedTag)&&d.links.some(l=>l.target===event.id));
+async function addRefs(formEl){
+ const event=index.get(formEl.dataset.event);if(!event||busy)return;
+ const have=new Set(citedFor(event).map(d=>String(d.reference||d.title).toLowerCase()));
+ const list=readList(formEl.elements.list.value).filter(c=>!have.has(c.raw.toLowerCase()));
+ if(!list.length)return notify('Nothing new to add. Paste one reference per line.');
+ busy=true;let added=0;
+ try{
+  for(const c of list){
+   const title=(c.type==='patent'?c.office+' '+c.number+(c.kind?' '+c.kind:'')+(c.rest?' · '+c.rest:''):c.text).slice(0,300);
+   const saved=await api('/api/records',{kind:'document',data:{title,description:c.type==='patent'?'Patent document cited in '+event.title+'.':'Non-patent literature cited in '+event.title+'.',reference:c.raw,tags:citedTag,source:'Cited in '+event.title},links:[{role:'Related',target:event.id}]});
+   rows=rows.filter(x=>x.id!==saved.id).concat(saved);index.set(saved.id,saved);added++;
+  }
+  ++seq;notify('Added '+added+(added===1?' reference.':' references.')+' Nothing was looked up.');
+ }catch(e){notify(e.message+(added?' ('+added+' added before this)':''))}finally{busy=false}
+ detail(event);
+}
 function detail(r){
  editing=false;
  recent=[r.id,...recent.filter(id=>id!==r.id)].slice(0,15);
@@ -198,6 +223,8 @@ function detail(r){
  modal(r.title,`<p>${kindName(r)} · version ${r.version} · ${h(r.id)}</p>
  <div class="row">${r.deleted?button('restore','Restore',r.id):button('edit','Edit record',r.id,'primary')+button('compose','＋ Add note','note|'+r.id+'|Related')+(draftKind(r)?button('resume','Open draft',r.id):button('memo','Draft memo',r.id))+button('attach','New linked record',r.id)+(docket(r)?button('calendarCopy','Calendar copy',r.id):'')+button('archive','Archive',r.id,'warn')}</div>
  <div class="card"><dl>${info}<dt>Created</dt><dd>${h(r.created)}</dd></dl></div>
+ ${usptoCard(r,rows.filter(n=>!n.deleted&&n.kind==='note'&&related(r,n)),{button,h})}
+ ${r.kind==='event'?referencesCard(r,citedFor(r),{button,h}):''}
  ${r.kind==='document'?storageNotice(storage)+versions(r,{button}):''}<h2>Connections · ${links.length}</h2>${links.map(([l,t,dir])=>`<div class="card">${dir} ${h(l.role)} · ${link(t)}<br><small>${h(l.basis)}</small></div>`).join('')}
  <h2>Linked notes</h2>${rows.filter(n=>!n.deleted&&n.kind==='note'&&!isTime(n)&&related(r,n)).sort(byChange).map(n=>`<div class="card">${link(n)}<p>${h(n.description.slice(0,250))}</p></div>`).join('')||'<p>No active notes linked.</p>'}
  <h2>Activity</h2><div id="history">Loading…</div>`);
@@ -272,6 +299,7 @@ async function save(payload,keepEditor=false){
   editing=false;panel.close();render();
   notify(result.verification==='Unverified'&&payload.data?.verification==='Verified'?'Saved. Verify the revised deadline again.':'Saved · '+result.title);
   await refresh(true);
+  return result;
  }catch(e){notify(e.message)}finally{busy=false;if(submit)submit.disabled=false}
 }
 panel.addEventListener('cancel',e=>{e.preventDefault();close()});
@@ -312,6 +340,8 @@ panel.addEventListener('keydown',e=>{
 const sheetCount=lines=>lines.length+(lines.length===1?' row':' rows')+' · '+Math.max(...lines.map(l=>l.split('\t').length))+' columns';
 panel.onsubmit=e=>{
  e.preventDefault();
+ if(e.target.id==='oaLetterForm'){e.preventDefault();oaLetter(e.target);return}
+ if(e.target.id==='refsForm')return addRefs(e.target);
  if(e.target.id==='writer')return saveDraft(false);
  if(e.target.id==='filler')return submitForm();
  if(['moveForm','entryForm','manualForm','invoiceForm'].includes(e.target.id))return timeForm(e.target);
@@ -325,6 +355,8 @@ panel.onsubmit=e=>{
  save({kind,id,version,data,links});
 };
 document.onchange=e=>{
+ if(e.target.name==='pick'&&e.target.form?.id==='watchTicks'){const n=e.target.form.querySelectorAll('input[name=pick]:checked').length,b=document.getElementById('tickAdd');if(b){b.textContent=n?'Add '+n+(n===1?' task':' tasks'):'Tick items to add';b.disabled=!n}return}
+ if(e.target.form?.id==='oaLetterForm'){const go=$('oaGo');if(go)go.disabled=!e.target.form.checkValidity();return}
  if(e.target.form?.id==='appearanceForm'){look=readLook(e.target.form);saveLook(localStorage,look);showLook();return}
  if(e.target.id==='guidance'){guidance=e.target.value;render();return}
  if(e.target.id==='formMatter'){formMatter(e.target.value);return}
@@ -343,6 +375,8 @@ document.onchange=e=>{
   record.innerHTML=options([['','Choose record'],...relatedChoices(e.target.value,record.value)],record.value);
  }else if(e.target.id==='focus'){focusIds[view]=e.target.value;render()}
  else if(e.target.dataset.upload){transfer(e.target.dataset.upload,e.target)}
+ else if(e.target.dataset.oafile!==undefined){const f=e.target.files[0];e.target.value='';if(f)addOfficeAction(e.target.dataset.oafile||($('filler')&&formState?.matter)||'',f)}
+ else if(e.target.dataset.matterfile){const f=e.target.files[0];e.target.value='';if(f)addMatterFile(e.target.dataset.matterfile,f)}
  else if(e.target.id==='month'){
   if(/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value)&&e.target.value>='0001-01')month=e.target.value;
   render();
@@ -362,12 +396,14 @@ document.onclick=e=>{
  if(act.startsWith('t')&&timeClick(act,id,b))return;
  switch(act){
   case 'form':openForm(id);break;
-  case 'create':$('create').click();break;
+  case 'create':view==='Studio'||view==='Templates'?writer('docx'):form(newKind(view));break;
   case 'formPrint':printText(formTitle(),formText());break;
   case 'formWord':downloadOffice('docx',formTitle(),formText(),true);break;
   case 'formEmail':emailText(formText());break;
   case 'printDraft':printText($('draftTitle').value,$('draftBody').value);break;
   case 'backupNow':makeBackup();break;
+  case 'offsiteRun':runOffsite();break;
+  case 'offsiteFolder':{const f=$('offsiteFolder');if(f)f.value=id;break}
   case 'testReminder':testReminder();break;
   case 'importTemplate':importTemplate(id);break;
   case 'importCommit':importFile(true);break;
@@ -376,6 +412,35 @@ document.onclick=e=>{
   case 'resetAppearance':look={...lookDefaults};saveLook(localStorage,look);showLook();render();break;
   case 'restoreBackup':restoreFrom(id);break;
   case 'addDates':addDates();break;
+  case 'gapForm':{const [formId,matterId]=id.split('|');openForm(formId);if(matterId)formMatter(matterId);break}
+  case 'gapDeadline':form('deadline',null,id);break;
+  case 'gapWaive':if(confirm('Mark '+r.title+' as needing no deadline? It leaves the Missing deadlines list until you remove the '+noDeadlineTag+' tag.'))save({id,version:r.version,data:{tags:[r.tags,noDeadlineTag].filter(Boolean).join(', ')}});break;
+  case 'handCheck':{const what=prompt('Checked '+r.title+' at the USPTO today. Anything new? Leave empty if nothing changed.','');if(what===null)break;
+   save({kind:'note',data:{title:'Checked at the USPTO · '+day(),description:'Checked the USPTO record by hand on '+day()+'. '+(what.trim()?'Noted: '+what.trim():'Nothing new noted.'),tags:handCheckTag},links:[{role:'Related',target:r.id}]});break}
+  case 'refCrossref':{const query=crossrefQuery(r.reference||r.title),out=$('match-'+id);
+   if(!query||!confirm('Look this up at Crossref (api.crossref.org)?\n\nThis text is sent:\n'+query+'\n\nNothing else is sent. A citation can hint at what you are working on.'))break;
+   if(out)out.textContent='Asking Crossref…';
+   api('/api/lookup',{provider:'crossref',field:'citation',query,confirmed:true}).then(hits=>{
+    const m=matchLine(query,hits[0]);
+    if(out)out.innerHTML='<small class="'+(m.strength==='likely'?'':'warn')+'">'+h(m.label)+'</small>'+(m.doi?' <a class="button" target="_blank" rel="noopener noreferrer" href="https://doi.org/'+h(m.doi)+'">Open at the publisher</a> '+button('refConfirm','This is the cited paper',id+'|'+m.doi):'');
+   }).catch(e=>{if(out)out.textContent=e.message});break}
+  case 'refFree':{const doi=confirmedDoi(r),out=$('match-'+id);if(!doi)break;
+   let email=localStorage.getItem('tf-unpaywall-email')||'';
+   if(!email){const typed=prompt('Unpaywall finds free, legal copies of papers. It asks for an email address with each look-up, so TaskForge sends the DOI and the address you type here to api.unpaywall.org. Leave it blank to skip; nothing is sent.','');
+    if(!typed||!typed.trim())break;email=typed.trim();localStorage.setItem('tf-unpaywall-email',email)}
+   if(!confirm('Ask Unpaywall (api.unpaywall.org) for a free copy?\n\nThis is sent:\nDOI '+doi+'\nEmail '+email+'\n\nNothing else is sent. Nothing is downloaded: you get a link.'))break;
+   if(out)out.textContent='Asking Unpaywall…';
+   api('/api/lookup',{provider:'unpaywall',query:doi,email,confirmed:true}).then(hits=>{const f=hits[0];
+    if(out)out.innerHTML=(f?'<small>Free copy found ('+h(f.entries.map(([k,v])=>k+': '+v).join(', '))+'). Check it is the same version as the cited paper.</small> <a class="button" target="_blank" rel="noopener noreferrer" href="'+h(f.url)+'">Open the free copy</a>':'<small class="warn">Unpaywall knows no free legal copy. Try your library or the publisher.</small>')+' '+button('forgetEmail','Forget my email','');
+   }).catch(e=>{if(out)out.textContent=e.message});break}
+  case 'forgetEmail':localStorage.removeItem('tf-unpaywall-email');notify('Your email is no longer kept for Unpaywall.');break;
+  case 'refConfirm':{const [doc,doi]=id.split('|'),d=index.get(doc);if(!d)break;
+   save({id:d.id,version:d.version,data:{description:(d.description?d.description+'\n':'')+'You confirmed the match: DOI '+doi+' (Crossref, '+day()+'). TaskForge has not read the paper.'}}).then(saved=>{const ev=saved&&rows.find(e=>e.kind==='event'&&saved.links.some(l=>l.target===e.id));if(ev)detail(ev)});break}
+  case 'watchCheck':if(confirm('Ask the USPTO now about your open US applications and marks? Only their numbers and your own key are sent.'))watchCall({action:'check',confirmed:true},'Checked.');break;
+  case 'watchOff':watchCall({action:'save',enabled:false},'The daily USPTO check is off.');break;
+  case 'watchDismiss':watchCall({action:'dismiss',key:id},'Dismissed.');break;
+  case 'watchEvent':{const n=watch?.news?.find(x=>x.key===id),right=n&&index.get(n.id);if(!n||!right)break;
+   save({kind:'event',data:{title:(n.label||n.text).slice(0,120)+' · US '+n.number,description:'Found by the USPTO check on '+n.foundAt.slice(0,10)+': '+n.text+(n.code?' ('+n.code+')':'')+'. Check the office document for the response date.',eventDate:n.date,category:n.label||'USPTO event',office:'USPTO',reference:n.code||''},links:[{role:'Prosecution',target:n.id}]}).then(saved=>{if(saved)watchCall({action:'dismiss',key:id},'Recorded as an event. Add the response date from the document.')});break}
   case 'intakeDraft':formDraft();break;
   case 'starter':{
    const [fmt,title,,body,mail]=starters[Number(id)];
@@ -472,6 +537,12 @@ document.onclick=e=>{
   case 'center':focusIds[view]=id;render();break;
   case 'compose':{const [kind,target,role]=id.split('|');form(kind,null,target,null,role);break}
   case 'download':transfer(id);break;
+  case 'readFile':startRead(id);break;
+  case 'oaShow':{const [pg,box]=String(id).split(':');oaShow(Number(pg),box?box.split(',').map(Number):null);break}
+  case 'oaPatent':oaPatent();break;
+  case 'oaFill':$('oaFillFile')?.click();break;
+  case 'readStop':api('/api/read-file',{action:'stop',job:id}).catch(()=>{});reading=null;panel.close();notify('Stopped reading.');break;
+  case 'readSaveText':if(reading?.job?.job===id)save({kind:'note',data:{title:('Text read from '+reading.job.name).slice(0,160),category:'Research',tags:'scanned-text',description:'Read on this computer by OCR on '+day()+'. Scanning can misread words and digits; check against the file.\n\n'+textNote(reading.job)},links:[{role:'Related',target:reading.job.document}]}).then(r=>r&&notify('Text saved as a note on this document.'));break;
   case 'go':go(id);break;
   case 'month':month=id==='0'?day().slice(0,7):shiftMonth(month,Number(id));render();break;
   case 'newDate':form('deadline',null,null,id);break;
@@ -505,7 +576,16 @@ document.onclick=e=>{
 $('search').oninput=()=>{filters={};render()};
 $('menu').onclick=()=>document.body.classList.toggle('collapsed');
 const newKind=v=>v==='Cases'?'matter':v==='Assets'?'patent':v==='Lookup'?'question':v==='Families'?'patent':v==='Title'?'assignment':['Exceptions','Review','Late','Calendar'].includes(v)?'deadline':Object.hasOwn(types,v)?v:'task';
-$('create').onclick=()=>view==='Studio'||view==='Templates'?writer('docx'):form(newKind(view));
+// The top New button asks what to add, so a deadline or a client is one
+// click away from any page.
+$('create').onclick=()=>modal('What do you want to add?',`<div class="newpick">${[
+ ['compose','Matter','A client job: an application, a dispute, a deal','matter||Related'],
+ ['compose','Client','A company or organization you act for','organization||Related'],
+ ['compose','Deadline','A date that must not be missed, with its source','deadline||Related'],
+ ['compose','Task','Something to do, with an optional due date','task||Related'],
+ ['go','Letter','Pick a letter or form; it fills in from the matter','Forms'],
+ ['form','Possible new client','Names and a short note, with a conflict heads-up','prospect']
+].map(([act,label,note,id])=>`<button type="button" data-act="${act}" data-id="${h(id)}"><b>${h(label)}</b><small>${h(note)}</small></button>`).join('')}</div>`);
 $('theme').onclick=()=>{
  look={...look,mode:document.documentElement.classList.contains('dark')?'light':'dark'};
  saveLook(localStorage,look);showLook();
@@ -559,12 +639,19 @@ function saveDraft(asTemplate){
  save(payload);
 }
 // Print only the letter. The browser's print window can also save as PDF.
+let printSheet=null;
 function printText(title,text){
  const blanks=openPrompts(text);
  if(blanks&&!confirm(blanks+' blank(s) in [BRACKETS] are still unfilled. Print anyway?'))return;
  let area=$('printArea');
  if(!area){area=document.createElement('div');area.id='printArea';document.body.append(area)}
  area.innerHTML=paperHtml(text);
+ // The footer of each printed page: firm and our reference, as in Word.
+ const L=letterLayout(text),ref=L.re.find(r=>/^Our Ref\.?:/i.test(r)),left=[L.head?.firm,ref].filter(Boolean).join(' · ').replace(/\*\*/g,'').replace(/["\\]/g,'');
+ // A constructed style sheet, since the page's security policy allows no inline styles.
+ printSheet??=new CSSStyleSheet();
+ if(!document.adoptedStyleSheets.includes(printSheet))document.adoptedStyleSheets=[...document.adoptedStyleSheets,printSheet];
+ printSheet.replaceSync(left?`@media print{@page{@bottom-left{content:"${left}";font:8.5pt Cambria,Caladea,Georgia,serif;color:#333}}}`:'');
  const before=document.title;
  document.title=title||before;
  document.body.classList.add('printing');
@@ -636,6 +723,10 @@ document.onsubmit=e=>{
  if(e.target.id==='keyForm'){e.preventDefault();saveKey(e.target)}
  if(e.target.id==='profileForm'){e.preventDefault();saveFirm(e.target)}
  if(e.target.id==='remindersForm'){e.preventDefault();saveReminders(e.target)}
+ if(e.target.id==='watchTicks'){e.preventDefault();addWatchTasks(e.target)}
+ if(e.target.id==='watchForm'){e.preventDefault();watchCall({action:'save',enabled:true,agreed:new FormData(e.target).get('agreed')==='on'},'The daily USPTO check is on. Choose Check now for the first check.')}
+ if(e.target.id==='offsiteForm'){e.preventDefault();saveOffsite(e.target)}
+ if(e.target.id==='offsiteRestore'){e.preventDefault();restoreOffsite(e.target)}
  if(['pageStart','dockStart','billingForm','matterRateForm'].includes(e.target.id)){e.preventDefault();timeForm(e.target)}
 };
 
@@ -674,6 +765,7 @@ function formInput(el) {
   const field = form.fields.find(f => f.key === el.name);
   formState.values[el.name] = el.type === 'checkbox' ? (el.checked ? 'yes' : '') : el.value;
   formState.filled.delete(el.name);
+  if (formState.scanned) delete formState.scanned[el.name];
   if (field.compute) el.value ? formState.overridden.add(el.name) : formState.overridden.delete(el.name);
   formState.values = withComputed(form, formState.values, formState.overridden);
   // Re-draw the fields only when a dependent question appears or disappears.
@@ -698,7 +790,7 @@ function formText() {
 function formPreview() {
   const form = formById(formState.id);
   const text = formText();
-  $('formPreview').innerHTML = paperHtml(text);
+  $('formPreview').innerHTML = paperHtml(text, {notes: formState.notes || []});
   const open = openPrompts(text);
   const answered = form.fields.filter(f => String(formState.values[f.key] ?? '').trim()).length;
   if ($('formMode')) $('formMode').textContent = form.intake ? 'record' : !formState.values.delivery ? 'document' : formState.values.delivery === 'Email' ? 'email' : 'printed letter';
@@ -952,6 +1044,250 @@ async function makeBackup() {
     backupList = null;
   } catch (e) { notify(e.message); } finally { busy = false; }
   render();
+}
+
+async function loadWatch() {
+  try { watch = await api('/api/watch'); } catch (e) { watch = {enabled: false, keys: {}, news: [], log: [], pace: {uspto: 250, tsdr: 1500}, patents: 0, marks: 0}; notify(e.message); }
+  if (view === 'Watch') render();
+}
+// Add tasks: for each ticked finding, the task (due in a week, a working
+// date) linked to the right, and the event in its history; then the finding
+// leaves the list. Stops at the first failure and says how far it got.
+async function addWatchTasks(formEl) {
+  if (busy) return;
+  const keys = new FormData(formEl).getAll('pick').map(String);
+  const ticked = (watch?.news || []).filter(n => keys.includes(n.key)), picked = ticked.filter(n => index.get(n.id));
+  if (!ticked.length) return notify('Tick at least one item.');
+  const gone = ticked.length - picked.length;
+  if (!picked.length) return notify('The matter for ' + (gone === 1 ? 'this item' : 'these items') + ' is no longer in your workspace. Use the ⋯ menu to dismiss.');
+  const due = new Date(Date.now() + taskDays * 864e5).toISOString().slice(0, 10);
+  busy = true;
+  let done = 0;
+  try {
+    for (const n of picked) {
+      const st = stepFor(n), facts = 'USPTO shows: ' + n.text + (n.code ? ' (' + n.code + ')' : '') + ', dated ' + n.date + ', found by the USPTO check on ' + String(n.foundAt).slice(0, 10) + '.';
+      const event = await api('/api/records', {kind: 'event', data: {title: (st.what + ' · US ' + n.number).slice(0, 160), description: facts + ' Check the office document for what is due.', eventDate: n.date, category: st.what, office: 'USPTO', reference: n.code || ''}, links: [{role: 'Prosecution', target: n.id}]});
+      const task = await api('/api/records', {kind: 'task', data: {title: st.task, due, priority: st.rank <= 2 ? 'high' : 'medium', description: facts + ' The due date is a working date, not a legal deadline.'}, links: [{role: 'Related', target: n.id}]});
+      for (const r of [event, task]) { rows = rows.filter(x => x.id !== r.id).concat(r); index.set(r.id, r); }
+      watch = await api('/api/watch', {action: 'dismiss', key: n.key});
+      done++;
+    }
+    ++seq;
+    notify('Added ' + done + (done === 1 ? ' task' : ' tasks') + ', due ' + due + '. Open Tasks to change them.' + (gone ? ' ' + gone + ' skipped: the matter is no longer in your workspace.' : ''));
+  } catch (e) { notify(e.message + (done ? ' (' + done + ' added before this)' : '')); }
+  finally { busy = false; }
+  render();
+}
+// One step from a matter to the review: save the file to the matter as a
+// document, read it on this computer and show what it says.
+async function saveToMatter(matterId,file,title){
+ if(!storage?.path){notify('Check storage before adding files.');return null}
+ if(!/\.(pdf|png|jpe?g|txt)$/i.test(file.name)){notify('Choose a PDF, JPEG, PNG or text file.');return null}
+ if(file.size>16*1024*1024){notify('That file is larger than 16 MiB.');return null}
+ const matter=get(matterId);
+ const doc=await api('/api/records',{kind:'document',data:{title:title.slice(0,160)},links:matter?[{role:'Related',target:matterId}]:[]});
+ const saved=await uploadVersion(doc.id+'/'+doc.version,file);
+ ++seq;rows=rows.filter(r=>r.id!==saved.id).concat(saved);index.set(saved.id,saved);
+ return saved;
+}
+async function addOfficeAction(matterId,file){
+ if(busy)return;
+ if(!/\.(pdf|png|jpe?g)$/i.test(file.name))return notify('Choose the office action as a PDF, JPEG or PNG file.');
+ const matter=get(matterId);
+ if(!confirm(`Save ${file.name} to ${matter?[matter.number,matter.title].filter(Boolean).join(' · '):'your workspace'} and read it on this computer?\n\nA copy is kept in your workspace and its backups, unencrypted:\n${storage?.path||''}\n\nNothing is sent anywhere.`))return;
+ busy=true;
+ try{
+  const doc=await saveToMatter(matterId,file,'Office action · '+file.name);
+  if(!doc)return;
+  busy=false;
+  await startRead(doc.id+'/'+doc.files.at(-1).revision,{matterId});
+ }catch(e){notify(e.message)}finally{busy=false}
+ render();
+}
+async function addMatterFile(matterId,file){
+ if(busy)return;
+ const matter=get(matterId);
+ if(!confirm(`Save ${file.name} to ${matter?[matter.number,matter.title].filter(Boolean).join(' · '):'your workspace'}?\n\nA copy is kept in your workspace and its backups, unencrypted:\n${storage?.path||''}`))return;
+ busy=true;
+ try{const doc=await saveToMatter(matterId,file,file.name.replace(/\.[^.]+$/,''));if(doc)notify(file.name+' saved to the matter as a document.')}catch(e){notify(e.message)}finally{busy=false}
+ render();
+}
+// Dropping a PDF on the matter box adds it as an office action.
+document.ondragover=(e=>{const box=e.target.closest?.('[data-dropmatter]');if(!box)return;e.preventDefault();box.classList.add('dropping')});
+document.ondragleave=(e=>{e.target.closest?.('[data-dropmatter]')?.classList.remove('dropping')});
+document.ondrop=(e=>{const box=e.target.closest?.('[data-dropmatter]');if(!box)return;e.preventDefault();box.classList.remove('dropping');const f=e.dataTransfer?.files?.[0];if(f)addOfficeAction(box.dataset.dropmatter,f)});
+// Reading an office action file on this computer. The server reads the
+// pages in a worker; this polls until it is done, then shows the review.
+let reading = null;
+async function startRead(id, {matterId} = {}) {
+  const [document, revision] = id.split('/');
+  try {
+    const job = await api('/api/read-file', {action: 'start', document, revision: Number(revision)});
+    reading = {job, matterId: matterId || matterFor(document)};
+    modal('Read the office action', progressHtml(job, {button}));
+    pollRead(job.job);
+  } catch (e) { notify(e.message); }
+}
+async function pollRead(jobId) {
+  await new Promise(r => setTimeout(r, 1200));
+  if (reading?.job?.job !== jobId) return;
+  let job;
+  try { job = await api('/api/read-file', {action: 'status', job: jobId}); } catch (e) { return notify(e.message); }
+  if (reading?.job?.job !== jobId) return;
+  reading.job = job;
+  if (job.status === 'running') { if (panel.open && $('inside').querySelector('.oabar')) modal('Read the office action', progressHtml(job, {button})); return pollRead(jobId); }
+  if (job.status !== 'done') { reading = null; if (panel.open) panel.close(); return notify(job.error || 'Reading stopped.'); }
+  reading.read = readAction(job.results.map(p => p.text));
+  reading.matter = patentFor(job.document);
+  modal('What the office action says', reviewHtml(job, reading.read, {button, matter: reading.matter, matterRecord: get(reading.matterId)}));
+  reading.pictures = new Map();
+  const first = reading.read.conflicts[0]?.statements[0]?.page || 1;
+  oaShow(first, null);
+  for (const p of job.results) oaPicture(p.page).then(() => oaThumb(p.page)).catch(() => {});
+}
+// Page pictures come from the server as PNG and are drawn on a canvas, with
+// a box around the value the user clicked.
+function oaPicture(page) {
+  if (!reading?.pictures) return Promise.reject(new Error('No review open'));
+  if (!reading.pictures.has(page)) reading.pictures.set(page, (async () => {
+    const r = reading.job.results.find(x => x.page === page);
+    if (!r?.picture) return null;
+    const {png} = await api('/api/read-file', {action: 'picture', job: reading.job.job, page});
+    const bytes = Uint8Array.from(atob(png), c => c.charCodeAt(0));
+    return createImageBitmap(new Blob([bytes], {type: 'image/png'}));
+  })());
+  return reading.pictures.get(page);
+}
+async function oaThumb(page) {
+  const c = document.querySelector(`#inside canvas[data-page="${page}"]`), img = await oaPicture(page);
+  if (!c || !img) return;
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+}
+async function oaShow(page, box) {
+  const c = $('oaCanvas');
+  if (!c || !reading?.job) return;
+  const r = reading.job.results.find(x => x.page === page);
+  if (!r) return;
+  document.querySelectorAll('#inside .oathumb').forEach(t => t.classList.toggle('on', t.dataset.id.startsWith(page + ':')));
+  const caption = $('oaCaption');
+  if (caption) caption.textContent = `Page ${page} of ${reading.job.results.length}` + (box ? ' · the highlighted words are where this value was read' : '');
+  const img = await oaPicture(page).catch(() => null);
+  if ($('oaCanvas') !== c) return;
+  const g = c.getContext('2d'), scale = c.width / (r.width || 2550);
+  c.height = Math.round((r.height || 3300) * scale);
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  if (img) g.drawImage(img, 0, 0, c.width, c.height);
+  else { g.fillStyle = '#5b6b82'; g.font = '14px system-ui'; g.fillText('No picture of this page.', 20, 30); }
+  if (box && box.length === 4 && box.every(Number.isFinite)) {
+    const [x, y, w, h2] = box.map(v => v * scale);
+    g.fillStyle = 'rgba(255, 207, 77, .35)'; g.fillRect(x - 3, y - 2, w + 6, h2 + 4);
+    g.strokeStyle = '#d18f00'; g.lineWidth = 2; g.strokeRect(x - 3, y - 2, w + 6, h2 + 4);
+    const wrap = c.parentElement;
+    if (wrap && (y < wrap.scrollTop || y > wrap.scrollTop + wrap.clientHeight - 40)) wrap.scrollTop = Math.max(0, y - 120);
+  }
+}
+// The open matter a document is linked to, if any.
+function matterFor(docId) {
+  const d = get(docId);
+  return d?.links?.map(l => get(l.target)).find(r => r?.kind === 'matter' && !r.deleted)?.id || null;
+}
+// Create the patent record from what was read, after the user confirms.
+async function oaPatent() {
+  if (!reading?.read?.application || busy) return;
+  const number = reading.read.application.value, matter = get(reading.matterId);
+  if (!confirm(`Create a US patent record for application ${number}${matter ? ' on ' + [matter.number, matter.title].filter(Boolean).join(' · ') : ''}?\n\nCheck the number against the office action first. You can edit the record later.`)) return;
+  busy = true;
+  try {
+    const patent = await api('/api/records', {kind: 'patent', data: {title: (matter?.title || 'US application ' + number).slice(0, 160), application: number, jurisdiction: 'US', office: 'USPTO'}, links: [{role: 'Related', target: reading.job.document}, ...(matter ? [{role: 'Related', target: matter.id}] : [])]});
+    ++seq; rows = rows.filter(r => r.id !== patent.id).concat(patent); index.set(patent.id, patent);
+    reading.matter = patent;
+    const form = $('oaLetterForm'), kept = form ? new FormData(form) : null;
+    modal('What the office action says', reviewHtml(reading.job, reading.read, {button, matter: patent, matterRecord: matter}));
+    if (kept) for (const [k, v] of kept) { const el = $('oaLetterForm')?.querySelector(`input[name="${k}"][value="${v}"]`); if (el) el.checked = true; }
+    if ($('oaGo')) $('oaGo').disabled = !$('oaLetterForm').checkValidity();
+    reading.pictures = new Map(); oaShow(1, null);
+    for (const p of reading.job.results) oaPicture(p.page).then(() => oaThumb(p.page)).catch(() => {});
+    notify('Patent record created for ' + number + '.');
+  } catch (e) { notify(e.message); } finally { busy = false; }
+}
+// The patent an office action belongs to: linked directly, or through the event.
+function patentFor(docId) {
+  const seen = new Set(), queue = [docId];
+  while (queue.length && seen.size < 50) {
+    const r = get(queue.shift());
+    if (!r || seen.has(r.id)) continue;
+    seen.add(r.id);
+    if (r.kind === 'patent') return r;
+    for (const l of r.links || []) queue.push(l.target);
+    for (const x of rows) if (!x.deleted && x.links?.some(l => l.target === r.id) && !seen.has(x.id) && ['event', 'patent'].includes(x.kind)) queue.push(x.id);
+  }
+  return null;
+}
+function oaLetter(formEl) {
+  if (!reading?.read) return;
+  if (!formEl.checkValidity()) return notify('Choose an answer for each question first.');
+  const picked = choices(reading.read, formEl);
+  if (picked.final === undefined) return notify('Choose final or non-final first.');
+  const {form, values, scanned} = letterValues(reading.read, picked.final, picked);
+  const patent = reading.matter;
+  const matter = (reading.matterId && get(reading.matterId)) || patent && rows.find(m => !m.deleted && m.kind === 'matter' && m.status !== 'Closed' && (m.links.some(l => l.target === patent.id) || patent.links.some(l => l.target === m.id)));
+  openForm(form);
+  if (matter) formMatter(matter.id);
+  // The matter's own number wins; the scanned one fills it only when empty.
+  if (formState.values.appNumber) { delete values.appNumber; delete scanned.appNumber; }
+  Object.assign(formState.values, values);
+  formState.scanned = scanned;
+  formState.notes = picked.notes;
+  formState.values = withComputed(formById(form), formState.values, formState.overridden);
+  showFiller();
+}
+
+async function watchCall(body, done) {
+  if (busy) return;
+  busy = true;
+  if (body.action === 'check') notify('Checking with the USPTO, one request at a time…');
+  try {
+    watch = await api('/api/watch', body);
+    const run = watch.run;
+    notify(run ? (run.stopped || 'Checked ' + run.checked + ', ' + run.found + ' new.') : done);
+  } catch (e) { notify(e.message); } finally { busy = false; }
+  render();
+}
+async function loadOffsite() {
+  try { offsite = await api('/api/offsite'); } catch (e) { offsite = {enabled: false, folder: '', encrypt: true}; notify(e.message); }
+  if (view === 'Storage') render();
+}
+async function saveOffsite(formEl) {
+  if (busy) return;
+  const f = new FormData(formEl), passphrase = f.get('passphrase') || '';
+  if (passphrase !== (f.get('confirm') || '')) return notify('The two passphrases do not match.');
+  busy = true;
+  try {
+    offsite = await api('/api/offsite', {action: 'save', enabled: f.get('enabled') === 'on', folder: String(f.get('folder') || '').trim(), encrypt: f.get('encrypt') === 'on', ...(passphrase ? {passphrase} : {})});
+    notify(offsite.enabled ? 'Off-site backup is on. Choose Copy now to make the first copy.' : 'Off-site backup settings saved.');
+  } catch (e) { notify(e.message); } finally { busy = false; }
+  render();
+}
+async function runOffsite() {
+  if (busy) return;
+  busy = true;
+  try { offsite = await api('/api/offsite', {action: 'run'}); notify('Copied to ' + offsite.last.file); }
+  catch (e) { notify(e.message); offsite = null; } finally { busy = false; }
+  render();
+}
+async function restoreOffsite(formEl) {
+  const f = new FormData(formEl), file = f.get('file');
+  if (busy || !file?.size || !confirm('Restore ' + file.name + ' as a new workspace? Your current workspace is not changed.')) return;
+  busy = true;
+  try {
+    const passphrase = String(f.get('passphrase') || '');
+    const bytes = new TextEncoder().encode(passphrase);
+    const res = await fetch('/api/offsite/restore', {method: 'POST', body: file, headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/octet-stream',
+      'X-Passphrase': btoa(String.fromCharCode(...bytes))}, signal: AbortSignal.timeout(600000)});
+    const result = await res.json();
+    if (!res.ok) throw Error(result.error || 'Restore failed');
+    notify('Restored ' + result.records + ' records to ' + result.path + '. Close TaskForge and start it again to open the restored workspace.');
+  } catch (e) { notify(e.message); } finally { busy = false; }
 }
 
 async function restoreFrom(name) {
@@ -1235,4 +1571,10 @@ async function transfer(id,input){
   }
  }catch(e){notify(e.message)}finally{busy=false}
 }
-
+// After transfer so the read-only preview leaves it out.
+async function uploadVersion(target,file){
+ const res=await fetch('/api/files/'+target,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/octet-stream','X-File-Name':encodeURIComponent(file.name)},body:file,signal:AbortSignal.timeout(60000)});
+ const saved=await res.json();
+ if(!res.ok)throw Error(saved.error||'The file could not be saved.');
+ return saved;
+}

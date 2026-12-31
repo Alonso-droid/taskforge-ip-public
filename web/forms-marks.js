@@ -425,6 +425,7 @@ ${signature}`,
     fields: [
       date('letterDate', 'Date', {group: 'Letter', today: true}),
       text('holder', 'Rights holder', {group: 'Rights holder'}),
+      text('greeting', 'Greeting (optional)', {group: 'Rights holder', help: 'How the letter opens after “Dear”. Left empty, the letter uses the name above exactly as entered.'}),
       memo('holderAddress', 'Rights holder address', {group: 'Rights holder'}),
       text('requester', 'Requesting organization', {group: 'Requester', from: 'clientName'}),
       memo('work', 'Work and the portion to be used', {group: 'Use', from: 'workTitle'}),

@@ -54,6 +54,13 @@ try {
   if (made) console.log('Daily backup saved in', made.folder);
 } catch (e) {
   console.error('Automatic backup failed:', e.message);
+}
+try {
+  const {offsiteIfDue} = await import('../src/offsite.js');
+  const copy = await offsiteIfDue(store);
+  if (copy) console.log('Off-site backup saved as', copy.file);
+} catch (e) {
+  console.error('Off-site backup failed:', e.message, '- open Storage & backups to fix it.');
 } finally { store.close(); }
 
 // Morning reminders point at this TaskForge folder and this copy of Node.js.
@@ -72,5 +79,20 @@ process.once('SIGINT', () => {
   console.log('\nTaskForge stopped. You can close this window.');
   process.exit(0);
 });
+// The daily USPTO check, if the user turned it on and it has not run today.
+// It runs alongside the app so start-up is not slowed down.
+(async () => {
+  let watchStore;
+  try {
+    const {watchIfDue} = await import('../src/watch.js');
+    const {readWatch} = await import('../src/watch.js');
+    if (!readWatch().enabled) return;
+    watchStore = new Workspace(db);
+    const run = await watchIfDue(watchStore.db);
+    if (run) console.log('USPTO check:', run.checked, 'checked,', run.found, 'new.', run.stopped || '');
+  } catch (e) {
+    console.error('USPTO check failed:', e.message);
+  } finally { watchStore?.close(); }
+})();
 const {main} = await import('../src/cli.js');
 await main(['serve', '--port', String(port), ...(args.includes('--no-open') ? [] : ['--open'])]);

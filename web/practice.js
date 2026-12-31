@@ -1,5 +1,6 @@
 import {escapeHtml as h,select,byDate,late,related,active,byChange} from './views.js';
-import {types} from './model.js';
+import {types,day} from './model.js';
+import {docketGaps} from './gaps.js';
 const paths={
  Guide:'M12 5Q8 2 2 4v15q6-2 10 1 4-3 10-1V4q-6-2-10 1v15',
  Studio:'M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4',
@@ -41,14 +42,15 @@ export function versions(r,{button}){
  return `<h2>File versions</h2>${r.deleted?'':`<label class="drop">Add version · PDF, TXT, JPEG or PNG up to 16 MiB
  <input type="file" data-upload="${h(r.id)}" accept=".pdf,.txt,.jpg,.jpeg,.png"></label><p>Choosing a file prompts for confirmation. Copies remain in local history and backups.</p>`}
  ${r.files.map(f=>`<div class="item"><div><b>v${f.revision} &nbsp; ${h(f.name)}</b><p>${line(f.size+' bytes',f.added)}</p>
- <details><summary>SHA-256</summary><code>${h(f.digest)}</code></details></div>${button('download','Download',r.id+'/'+f.revision)}</div>`).join('')||empty('Reference only · no stored versions')}`;
+ <details><summary>SHA-256</summary><code>${h(f.digest)}</code></details></div>${button('download','Download',r.id+'/'+f.revision)}${/\.(pdf|png|jpe?g)$/i.test(f.name)?button('readFile','Read the text',r.id+'/'+f.revision):''}</div>`).join('')||empty('Reference only · no stored versions')}`;
 }
 export function overview(rows,{button,link,badge}){
  const go=(key,label)=>button('go',label+' →',key,'link');
  const dates=select(rows,'Calendar').sort(byDate);
  const work=select(rows,'Open').sort(byDate);
- const stats=[['Late','Overdue','deadline'],['Review','Needs verification','Calendar'],['Open','Open tasks','task'],['Assets','IP assets','Assets']];
- const metrics=stats.map(([k,label,i])=>`<button data-act="go" data-id="${k}"><span>${icon(i)}${label}</span><strong>${select(rows,k).length}<small>↗</small></strong></button>`).join('');
+ const missing=docketGaps(rows,{today:day()}).length;
+ const stats=[['Late','Overdue','deadline'],['Gaps','Missing deadlines','deadline'],['Review','Needs verification','Calendar'],['Open','Open tasks','task'],['Assets','IP assets','Assets']];
+ const metrics=stats.map(([k,label,i])=>`<button data-act="go" data-id="${k}"><span>${icon(i)}${label}</span><strong>${k==='Gaps'?missing:select(rows,k).length}<small>↗</small></strong></button>`).join('');
  const block=(name,key,list)=>`<section class="card"><div class="row spread"><h2>${name}</h2>${go(key,'View all')}</div>${list.join('')||empty('Nothing pending')}</section>`;
  return `<div class="metrics">${metrics}</div><div class="brief"><div>
  ${block('Docket watch','deadline',dates.slice(0,3).map(d=>`<div class="item">

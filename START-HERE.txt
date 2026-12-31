@@ -1,7 +1,15 @@
-TASKFORGE IP 0.16.0
+TASKFORGE IP 0.17.0
+
+FIRST START WARNINGS (expected)
+  TaskForge is free and not signed with a paid certificate, so the first
+  start may show a warning. Windows: "Do you want to run this file?" (click
+  Run) or "Windows protected your PC" (More info, then Run anyway). Mac:
+  "Apple could not verify..." (see step 2). Linux: right-click the file and
+  choose Run as a Program. Many people see none.
 
 TO START (no typing needed)
-  1. Install Node.js once: https://nodejs.org  (choose the LTS installer)
+  1. If this folder has a "node" folder, skip this step: Node.js is included.
+     Otherwise install Node.js once: https://nodejs.org  (choose the LTS installer)
   2. Windows: double-click Start-TaskForge.cmd
      Mac:     double-click Start-TaskForge.command
               (first time only: if macOS says it cannot verify the file,
@@ -19,11 +27,13 @@ TO STOP
 THE OTHER FILES
   You only ever click Start-TaskForge. The rest are optional:
   TaskForge-IP-Preview.html  a read-only tour that opens in any browser
+  USPTO-Key                  another way to save a USPTO key. Most
+                             people paste the key into the app instead.
   src, web, tools, legacy    the app itself. Leave these alone.
 
 FIRST STEPS
   1. Firm settings: your firm name, address and signing counsel.
-  2. Forms & letters > Client intake: conflict check and first matter.
+  2. Letters & forms > Client intake: conflict check and first matter.
   3. Portfolio: add patents, trademarks and other rights.
   4. Matters > Matter desk > Report to the client: fill in a letter and add
      the suggested dates. Verify every date before relying on it.

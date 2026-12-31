@@ -201,18 +201,32 @@ export function reminderAction(store, input, {platform = process.platform, exec 
   const state = reminderState(store);
   requireThat(!state.sample || !input.enabled, 'Reminders read your own workspace. Turn them on from TaskForge, not the sample workspace.');
   const next = {enabled: input.enabled, time, node, script};
-  schedule(next, {platform, exec});
+  schedule({...next, enabled: next.enabled || offsiteEnabled()}, {platform, exec});
   write(settingsFile(), next);
   return reminderState(store);
+}
+
+// The same daily job also makes the off-site backup (src/offsite.js), so it
+// stays registered while either is on.
+export function offsiteEnabled() {
+  const on = name => { try { return JSON.parse(readFileSync(path.join(folder(), name), 'utf8')).enabled === true; } catch { return false; } };
+  // Off-site backups and the daily USPTO check share the job too.
+  return on('offsite.json') || on('watch.json');
+}
+export function syncJob({node = process.execPath, script = remindScript(), platform, exec} = {}) {
+  const s = readSettings();
+  const next = {...s, node, script};
+  schedule({...next, enabled: s.enabled || offsiteEnabled()}, {platform, exec});
+  write(settingsFile(), next);
 }
 
 // Called by the launcher. Moving or updating the TaskForge folder, or
 // updating Node.js, changes the paths the job runs; re-register quietly.
 export function refreshSchedule({node = process.execPath, script = remindScript(), platform, exec} = {}) {
   const s = readSettings();
-  if (!s.enabled || (s.node === node && s.script === script && existsSync(script))) return false;
+  if (!(s.enabled || offsiteEnabled()) || (s.node === node && s.script === script && existsSync(script))) return false;
   const next = {...s, node, script};
-  schedule(next, {platform, exec});
+  schedule({...next, enabled: true}, {platform, exec});
   write(settingsFile(), next);
   return true;
 }
